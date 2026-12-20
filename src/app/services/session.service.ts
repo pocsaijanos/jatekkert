@@ -43,6 +43,11 @@ export class SessionService {
     return this.sessions.history(playerId, gameId, limit);
   }
 
+  /** A `fromIso` óta indult körök (a szülői felület napi összesítőjéhez). */
+  since(fromIso: string): Promise<SessionResult[]> {
+    return this.sessions.since(fromIso);
+  }
+
   /** Az utolsó mentett kör (a bemutató döntéséhez: első alkalom vagy hosszabb szünet). */
   async lastSession(
     playerId: string,

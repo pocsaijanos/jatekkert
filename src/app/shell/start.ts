@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { SOUND_SERVICE } from '../core/sound/sound.service';
+import { ScreenTimeService } from '../services/screen-time.service';
 
 /**
  * „Kezdjük!” képernyő: egyetlen nagy lejátszás-gomb, szöveg nélkül.
  * A koppintás oldja fel az AudioContextet (iOS csak felhasználói gesztusra engedi).
- * Később ide kerül a profilválasztó.
  */
 @Component({
   selector: 'app-start',
@@ -50,13 +50,15 @@ import { SOUND_SERVICE } from '../core/sound/sound.service';
 export class Start {
   private readonly sound = inject(SOUND_SERVICE);
   private readonly router = inject(Router);
+  private readonly time = inject(ScreenTimeService);
   protected readonly busy = signal(false);
 
   protected async start(): Promise<void> {
     this.busy.set(true);
     await this.sound.unlock();
     this.sound.play('tap');
-    await this.router.navigateByUrl('/jatszoter');
+    this.time.begin();
+    await this.router.navigateByUrl('/otthon');
     this.busy.set(false);
   }
 }

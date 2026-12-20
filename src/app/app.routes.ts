@@ -17,6 +17,21 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/playground-page').then((m) => m.PlaygroundPage),
   },
   {
+    path: 'otthon',
+    canActivate: [standaloneGuard, startedGuard],
+    loadComponent: () => import('./shell/pages/home-page').then((m) => m.HomePage),
+  },
+  {
+    path: 'kert',
+    canActivate: [standaloneGuard, startedGuard],
+    loadComponent: () => import('./shell/pages/garden-page').then((m) => m.GardenPage),
+  },
+  {
+    path: 'szulo',
+    canActivate: [standaloneGuard],
+    loadComponent: () => import('./shell/pages/parent-page').then((m) => m.ParentPage),
+  },
+  {
     path: 'jatek/szobor/:playerId',
     canActivate: [standaloneGuard, startedGuard],
     loadComponent: () => import('./shell/pages/statue-page').then((m) => m.StatuePage),
