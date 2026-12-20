@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { Application, Container } from 'pixi.js';
 import { InputSurface } from '../../core/input/input-surface';
 import { SOUND_SERVICE } from '../../core/sound/sound.service';
+import { RotateHint } from '../../core/ui/rotate-hint';
 import { GardenScene } from '../../games/garden/garden.scene';
 import { WorldService } from '../../services/world.service';
 
@@ -22,9 +23,11 @@ import { WorldService } from '../../services/world.service';
  */
 @Component({
   selector: 'app-garden-page',
+  imports: [RotateHint],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div #surface class="surface"></div>
+    <app-rotate-hint />
     <button type="button" class="home" aria-label="Haza" (click)="home()">
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <path

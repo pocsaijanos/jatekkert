@@ -36,6 +36,7 @@ const LIMITS = [5, 10, 15, 20];
 @Component({
   selector: 'app-parent-page',
   imports: [Avatar, RouterLink],
+  host: { class: 'jk-scroll' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -179,10 +180,8 @@ const LIMITS = [5, 10, 15, 20];
   `,
   styles: `
     :host {
-      display: block;
-      max-width: 760px;
-      margin: 0 auto;
-      padding: 24px;
+      padding: max(24px, env(safe-area-inset-top)) max(16px, calc((100% - 760px) / 2))
+        max(48px, env(safe-area-inset-bottom));
       color: #3d4a3a;
       font-size: 18px;
     }
@@ -243,6 +242,11 @@ const LIMITS = [5, 10, 15, 20];
     button.quiet {
       background: transparent;
       text-decoration: underline;
+    }
+    .file {
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
     }
     .file input {
       display: none;

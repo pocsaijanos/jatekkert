@@ -24,3 +24,26 @@ body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* A szövegbeviteli mezők a szülői felületen kijelölhetők és gépelhetők maradjanak. */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/*
+ * Görgethető oldal (szülői felület, telepítési útmutató). A html/body nem görget (a játékoknál ez kell),
+ * ezért a lap saját görgető konténer, függőleges pásztázással. A touch-action a legközelebbi görgető
+ * ősig számít, így a body „none”-ja itt nem tilt.
+ */
+.jk-scroll {
+  display: block;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  padding-bottom: env(safe-area-inset-bottom);
+}

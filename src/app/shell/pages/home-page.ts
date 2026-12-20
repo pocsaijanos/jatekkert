@@ -125,6 +125,8 @@ import { Sun } from '../ui/sun';
   `,
   styles: `
     :host {
+      /* A csempe mérete a képernyőhöz igazodik (fekvő és álló iPad, mini is), de 130 pt alá nem megy. */
+      --tile: clamp(130px, min(27vw, 32vh), 240px);
       display: flex;
       flex-direction: column;
       height: 100dvh;
@@ -134,11 +136,12 @@ import { Sun } from '../ui/sun';
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      padding: 16px 20px 0;
+      padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 0
+        max(20px, env(safe-area-inset-left));
     }
     .sun {
-      width: 150px;
-      height: 100px;
+      width: clamp(110px, 14vw, 160px);
+      aspect-ratio: 3 / 2;
     }
     main {
       flex: 1;
@@ -151,17 +154,18 @@ import { Sun } from '../ui/sun';
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 32px;
+      gap: calc(var(--tile) * 0.15);
+      padding: calc(var(--tile) * 0.1);
     }
     .tile {
       position: relative;
-      width: 220px;
-      height: 220px;
+      width: var(--tile);
+      height: var(--tile);
       border: 0;
-      border-radius: 36px;
+      border-radius: calc(var(--tile) * 0.16);
       background: #f2e6d2;
       box-shadow: 0 6px 0 rgb(61 74 58 / 0.12);
-      padding: 20px;
+      padding: calc(var(--tile) * 0.09);
       display: grid;
       place-items: center;
     }
@@ -175,14 +179,14 @@ import { Sun } from '../ui/sun';
     }
     .who {
       position: absolute;
-      top: -18px;
-      left: -18px;
-      width: 84px;
-      height: 84px;
+      top: calc(var(--tile) * -0.08);
+      left: calc(var(--tile) * -0.08);
+      width: calc(var(--tile) * 0.38);
+      height: calc(var(--tile) * 0.38);
     }
     .pair .who:nth-child(2) {
       left: auto;
-      right: -18px;
+      right: calc(var(--tile) * -0.08);
     }
     .coop {
       background: #dfe9d0;
@@ -204,7 +208,7 @@ import { Sun } from '../ui/sun';
       }
     }
     .goodbye svg {
-      width: 260px;
+      width: min(260px, 40vw);
     }
     .parent-note {
       max-width: 420px;

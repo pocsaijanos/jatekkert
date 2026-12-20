@@ -215,6 +215,11 @@ interface WorldState {
 - Lerakás után: `place` hang, ugrálás, csillogás; az állat körbesétál, más elemek körül pillangó repül. Zónanyitáskor `reward` hang.
 - A már lerakott elem a saját zónáján belül áthelyezhető.
 
+### Elrendezés és tájolás
+- A `html`/`body` nem görget (`overflow: hidden`, `touch-action: none`), mert a játékoknál ez kell. A szöveges oldalak (szülői felület, telepítési útmutató) saját görgető konténerek a globális `.jk-scroll` osztállyal (`overflow-y: auto`, `touch-action: pan-y`).
+- Az otthon csempéinek mérete a képernyőhöz igazodik (`--tile: clamp(130px, min(27vw, 32vh), 240px)`).
+- Az iOS a manifest `orientation` értékét nem tartja be. Álló helyzetben a játékok és a kert fölé a `RotateHint` (`core/ui/`) kerül: egy elforduló iPad animáció, szöveg nélkül, tisztán CSS media queryvel.
+
 ## Képernyőidő és szülői felület (6. lépés)
 - **`SessionTimer`** (`domain/parent/session-timer.ts`): az alkalom előtérben töltött idejét méri (`Clock`). Háttérben a mérés áll; 30 percnél hosszabb háttér után új alkalom kezdődik. `progress(limitMin)` → 0..1.
 - **`ScreenTimeService`:** a timer + `visibilitychange`; a `progress` signal 5 másodpercenként frissül, nem képkockánként. A „Kezdjük!” indít új alkalmat, az otthon `ensureStarted()`-et hív.

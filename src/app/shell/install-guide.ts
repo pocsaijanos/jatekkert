@@ -12,6 +12,7 @@ import { PlatformService } from '../core/platform/platform.service';
 /** A szülőnek szól (ő olvas): így teheti a kezdőképernyőre az appot. */
 @Component({
   selector: 'app-install-guide',
+  host: { class: 'jk-scroll' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
@@ -68,10 +69,12 @@ import { PlatformService } from '../core/platform/platform.service';
       color: #9a9586;
     }
     main {
-      height: 100dvh;
+      min-height: 100%;
+      box-sizing: border-box;
+      padding-block: 1.5rem;
       max-width: 36rem;
       margin: 0 auto;
-      padding: 0 1.5rem;
+      padding-inline: 1.5rem;
       display: flex;
       flex-direction: column;
       justify-content: center;

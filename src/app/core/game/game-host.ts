@@ -19,6 +19,7 @@ import { InputSurface } from '../input/input-surface';
 import { InputLayout, InputZoneId } from '../input/pointer-router';
 import { SeededRng } from '../rng';
 import { SOUND_SERVICE } from '../sound/sound.service';
+import { RotateHint } from '../ui/rotate-hint';
 import { FrameScheduler } from './frame-scheduler';
 import {
   GameContext,
@@ -49,9 +50,11 @@ const ZONES: Record<number, { layout: InputLayout; ids: InputZoneId[] }> = {
  */
 @Component({
   selector: 'app-game-host',
+  imports: [RotateHint],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div #surface class="surface"></div>
+    <app-rotate-hint />
     @if (paused()) {
       <button class="resume" type="button" aria-label="Folytatás" (click)="resume()">
         <svg viewBox="0 0 100 100" aria-hidden="true">
