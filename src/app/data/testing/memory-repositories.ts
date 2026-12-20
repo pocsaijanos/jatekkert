@@ -56,6 +56,11 @@ export class MemoryStore
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
       .slice(-limit);
   }
+  async since(fromIso: string) {
+    return this.sessions
+      .filter((s) => s.startedAt >= fromIso)
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  }
 
   async load() {
     return this.world;

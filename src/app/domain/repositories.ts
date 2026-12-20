@@ -4,8 +4,8 @@ import { WorldState } from './world/world.types';
 /** Szülői beállítások. Új kulcs = új mező itt. */
 export interface Settings {
   soundEnabled: boolean;
-  /** Napi keret percben (a lemenő nap ebből számol). */
-  dailyLimitMin: number;
+  /** Egy alkalom kerete percben (a lemenő nap ebből számol). */
+  sessionLimitMin: number;
 }
 export type SettingKey = keyof Settings;
 
@@ -21,6 +21,8 @@ export interface SessionRepository {
   add(session: StoredSession): Promise<number>;
   /** Egy játékos egy játékának legutóbbi `limit` köre, időrendben (a legrégebbi az első). */
   history(playerId: string, gameId: GameId, limit?: number): Promise<StoredSession[]>;
+  /** Minden kör, ami `fromIso` óta indult (pl. a mai játékidőhöz), időrendben. */
+  since(fromIso: string): Promise<StoredSession[]>;
 }
 
 export interface WorldRepository {

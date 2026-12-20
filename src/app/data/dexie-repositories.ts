@@ -49,6 +49,10 @@ export class DexieSessionRepository implements SessionRepository {
       .toArray();
     return newestFirst.reverse();
   }
+
+  since(fromIso: string): Promise<StoredSession[]> {
+    return this.db.sessions.where('startedAt').aboveOrEqual(fromIso).sortBy('startedAt');
+  }
 }
 
 export class DexieWorldRepository implements WorldRepository {

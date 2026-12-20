@@ -149,9 +149,9 @@ function checkSettings(c: Checker, v: unknown): Partial<Settings> {
     c.bool(o, 'soundEnabled', 'settings');
     out.soundEnabled = o['soundEnabled'] as boolean;
   }
-  if (o['dailyLimitMin'] !== undefined) {
-    c.num(o, 'dailyLimitMin', 'settings', { min: 1, max: 120 });
-    out.dailyLimitMin = o['dailyLimitMin'] as number;
+  if (o['sessionLimitMin'] !== undefined) {
+    c.num(o, 'sessionLimitMin', 'settings', { min: 1, max: 120 });
+    out.sessionLimitMin = o['sessionLimitMin'] as number;
   }
   return out; // ismeretlen kulcsokat nem veszünk át
 }

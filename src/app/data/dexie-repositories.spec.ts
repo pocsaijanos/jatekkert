@@ -70,6 +70,15 @@ describe('DexieSessionRepository', () => {
     expect(h.map((s) => s.startedAt)).toEqual(['2026-12-20T10:03:00Z', '2026-12-20T10:04:00Z']);
   });
 
+  it('since() az adott időpont óta indult köröket adja, időrendben', async () => {
+    const repo = new DexieSessionRepository(db);
+    await repo.add(session('boy', '2026-12-19T23:59:00Z'));
+    await repo.add(session('girl', '2026-12-20T09:00:00Z', 'peek-feed'));
+    await repo.add(session('boy', '2026-12-20T08:00:00Z'));
+    const s = await repo.since('2026-12-20T00:00:00Z');
+    expect(s.map((x) => x.startedAt)).toEqual(['2026-12-20T08:00:00Z', '2026-12-20T09:00:00Z']);
+  });
+
   it('a megadott id-t figyelmen kívül hagyja (az id a DB-é)', async () => {
     const repo = new DexieSessionRepository(db);
     const a = await repo.add({ ...session('boy', 'x'), id: 999 });
@@ -118,7 +127,7 @@ describe('DexieSnapshotStore', () => {
     await new DexieProfileRepository(db).put(profile('boy'));
     const sid = await new DexieSessionRepository(db).add(session('boy', '2026-12-20T10:00:00Z'));
     await new DexieWorldRepository(db).save(initialWorld());
-    await new DexieSettingsRepository(db).set('dailyLimitMin', 10);
+    await new DexieSettingsRepository(db).set('sessionLimitMin', 10);
 
     const snap = await store.readAll();
     await store.replaceAll({ profiles: [], sessions: [], world: null, settings: {} });
@@ -128,7 +137,7 @@ describe('DexieSnapshotStore', () => {
     const back = await store.readAll();
     expect(back).toEqual(snap);
     expect(back.sessions[0]!.id).toBe(sid);
-    expect(back.settings).toEqual({ dailyLimitMin: 10 });
+    expect(back.settings).toEqual({ sessionLimitMin: 10 });
   });
 
   it('ha a felülírás közben hiba van, semmi nem változik (tranzakció)', async () => {

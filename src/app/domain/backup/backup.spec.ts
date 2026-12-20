@@ -40,7 +40,7 @@ const snapshot: DataSnapshot = {
   profiles: [profile],
   sessions: [session],
   world,
-  settings: { soundEnabled: true, dailyLimitMin: 10 },
+  settings: { soundEnabled: true, sessionLimitMin: 10 },
 };
 const json = (o: unknown) => JSON.stringify(o);
 const valid = () => JSON.parse(json(toBackup(snapshot, '2026-12-20T11:00:00Z')));
@@ -123,6 +123,6 @@ describe('toBackup / parseBackup', () => {
     const b = valid();
     b.settings.hacker = true;
     const r = parseBackup(json(b));
-    expect(r.ok && r.backup.settings).toEqual({ soundEnabled: true, dailyLimitMin: 10 });
+    expect(r.ok && r.backup.settings).toEqual({ soundEnabled: true, sessionLimitMin: 10 });
   });
 });
