@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Application, Container } from 'pixi.js';
+import { Application, Container, Graphics } from 'pixi.js';
 import { PerformanceClock } from '../clock';
 import { EventBus } from '../event-bus';
 import { InputSurface } from '../input/input-surface';
@@ -166,7 +166,15 @@ export class GameHost {
     host.appendChild(app.canvas);
 
     const surface = (this.surface = new InputSurface(host));
-    const relayout = () => surface.setLayout(zones.layout, app.screen.width, app.screen.height);
+    // Minden modul a saját zónájára vágva rajzol: ami kilóg (pl. átsétáló állat), nem lóg át a másik oldalra.
+    const masks: { mask: Graphics; zone: InputZoneId }[] = [];
+    const relayout = () => {
+      surface.setLayout(zones.layout, app.screen.width, app.screen.height);
+      for (const m of masks) {
+        const b = surface.zone(m.zone).bounds;
+        m.mask.clear().rect(b.x, b.y, b.width, b.height).fill(0xffffff);
+      }
+    };
     relayout();
     app.renderer.on('resize', relayout);
     app.ticker.add(() => this.scheduler.tick(this.clock.now()));
@@ -181,8 +189,13 @@ export class GameHost {
     });
     games.forEach((g, i) => {
       const stage = new Container();
-      app.stage.addChild(stage);
+      const mask = new Graphics();
+      stage.mask = mask;
+      app.stage.addChild(stage, mask);
       const zone = surface.zone(zones.ids[i]!);
+      masks.push({ mask, zone: zones.ids[i]! });
+      const b = zone.bounds;
+      mask.rect(b.x, b.y, b.width, b.height).fill(0xffffff);
       const scheduler = this.scheduler;
       const ctx: GameContext = {
         stage,

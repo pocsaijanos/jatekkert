@@ -38,6 +38,11 @@ export class SessionService {
    * Egy kör lezárása: a körök mentése (közös játéknál játékosonként), majd a jutalom.
    * A mentés az elsődleges: ha a jutalom elbukik, a kör adatai akkor is megmaradnak.
    */
+  /** Egy játékos egy játékának legutóbbi körei, időrendben. */
+  history(playerId: string, gameId: SessionResult['gameId'], limit = 20): Promise<SessionResult[]> {
+    return this.sessions.history(playerId, gameId, limit);
+  }
+
   /** Az utolsó mentett kör (a bemutató döntéséhez: első alkalom vagy hosszabb szünet). */
   async lastSession(
     playerId: string,
