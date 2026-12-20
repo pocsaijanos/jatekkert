@@ -60,7 +60,7 @@
    - Lemenő nap (`SessionTimer`, `ScreenTimeService`), búcsú-állapot; `SettingsService`; dicsérő mondat; export/import a felületen.
    - Ellenőrizve: 191 unit teszt; Playwright a prod buildön `/jatekkert/` alatt: Kezdjük! → otthon, kapu (rövid nyomás nem nyit, rossz válasz új kérdést ad), két profil, csempék, Szobor és Kukucs indul (az állat átsétál), lerakás húzással a rétre (IndexedDB-ben ellenőrizve), haza; gyorsított órával a búcsú-állapot. Konzolhiba nem volt.
 
-- **iPad-hiba (2026-12-20):** kezdőképernyőről indítva is a „Tedd a kezdőképernyőre” oldal jött. Valószínű ok: az ikon az útmutató oldalon állva lett hozzáadva, és az iOS ezt az URL-t indítja. Javítás: `installGuideGuard`. Ha ez nem oldja meg, az útmutató alján lévő hibakereső sor mutatja, mit lát az app.
+- **iPad-hiba (2026-12-20):** kezdőképernyőről indítva is a „Tedd a kezdőképernyőre” oldal jött. Valószínű ok: az ikon az útmutató oldalon állva lett hozzáadva, és az iOS ezt az URL-t indítja. Javítás: `installGuideGuard`. Ez nem volt elég: a hibakereső sor szerint `mód: browser`, `navigator.standalone: true`, útvonal `/jatekkert/telepites`, vagyis a guard indításkor még nem látta a standalone jelzést. Második javítás: az útmutató a megjelenés után (rögtön, 300 ms és 1,5 s múlva, valamint `pageshow`-ra) újra ellenőriz, és a kezdőre visz. A hibakereső sor az indításkori eredményt is kiírja (`indításkor:`).
 
 ### Következő lépések
 - **iPad-teszt** (az 1–6. lépés listái együtt): hang, két kéz egyszerre, Szobor-tempó a 4 évesnek, a bokor mérete és a söprés a 2 évesnek, húzás a kertben, háttérbe tétel és visszatérés, a nap tempója.

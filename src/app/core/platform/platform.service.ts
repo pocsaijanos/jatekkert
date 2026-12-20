@@ -13,11 +13,15 @@ type StandaloneNavigator = Navigator & { standalone?: boolean };
 export class PlatformService {
   private readonly win = inject(DOCUMENT).defaultView!;
 
+  /** Az első ellenőrzés eredménye (hibakereséshez: iPaden indításkor eltérhet a későbbitől). */
+  firstStandaloneCheck: boolean | null = null;
+
   isStandalone(): boolean {
-    return (
+    const result =
       this.win.matchMedia?.('(display-mode: standalone)').matches === true ||
-      (this.win.navigator as StandaloneNavigator).standalone === true
-    );
+      (this.win.navigator as StandaloneNavigator).standalone === true;
+    this.firstStandaloneCheck ??= result;
+    return result;
   }
 
   /** Játszhat-e: standalone módban, devben vagy `?bongeszo=1` esetén. */

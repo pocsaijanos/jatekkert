@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  afterNextRender,
+  inject,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { PlatformService } from '../core/platform/platform.service';
 
 /** A szülőnek szól (ő olvas): így teheti a kezdőképernyőre az appot. */
 @Component({
@@ -86,7 +95,29 @@ import { ChangeDetectionStrategy, Component, DOCUMENT, inject } from '@angular/c
 export class InstallGuide {
   protected readonly petals = [0, 72, 144, 216, 288];
   /** Hibakereséshez: mit lát az app a futási módról (ha kezdőképernyőről indítva is ez az oldal jön). */
-  protected readonly diag = diagnose(inject(DOCUMENT).defaultView);
+  protected readonly diag: string;
+  private readonly platform = inject(PlatformService);
+  private readonly router = inject(Router);
+
+  constructor() {
+    const win = inject(DOCUMENT).defaultView;
+    this.diag = `${diagnose(win)} · indításkor: ${String(this.platform.firstStandaloneCheck)}`;
+    // Ha az iPad a standalone jelzést csak az indulás után adja meg, a guard még nem látta:
+    // itt újra megnézzük (rögtön, majd kicsit később), és továbbengedünk a kezdőre.
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const recheck = () => {
+      if (this.platform.isStandalone()) void this.router.navigateByUrl('/', { replaceUrl: true });
+    };
+    afterNextRender(() => {
+      recheck();
+      timers.push(setTimeout(recheck, 300), setTimeout(recheck, 1500));
+      win?.addEventListener('pageshow', recheck);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      timers.forEach(clearTimeout);
+      win?.removeEventListener('pageshow', recheck);
+    });
+  }
 }
 
 function diagnose(win: Window | null): string {
