@@ -1,14 +1,14 @@
 # Játékkert – architektúra
 
 ## Áttekintés
-Statikus PWA backend nélkül. Minden adat az eszközön marad (IndexedDB). A GitHub Pages szolgálja ki, a GitHub Actions deployol.
+Statikus PWA backend nélkül. A repó `pocsaijanos/jatekkert`, így a Pages címe `https://pocsaijanos.github.io/jatekkert/`, a `base-href` értéke `/jatekkert/`. Minden adat az eszközön marad (IndexedDB). A GitHub Pages szolgálja ki, a GitHub Actions deployol.
 
 ```
 ┌───────────────────────────── Angular shell ─────────────────────────────┐
 │  Routing · Profilválasztó · Szülői felület (kapu mögött) · Időkeret     │
 │  GameHostComponent (<canvas>, Pixi Application, runOutsideAngular)       │
 └───────────────┬─────────────────────────────────────────────────────────┘
-                │ GameContext (eventBus, narrator, clock, input, rng)
+                │ GameContext (eventBus, sound, clock, input, rng)   
 ┌───────────────▼──────────────┐   ┌──────────────────────────────────────┐
 │ Játékmodulok (GameModule)    │   │ CoopSession (két szerep, közös sáv)  │
 │ Statue · PeekFeed · Path ... │◄──┤ revealer ⇄ lane ⇄ responder          │
@@ -34,7 +34,7 @@ interface GameContext {
   readonly stage: import('pixi.js').Container;
   readonly bounds: { x: number; y: number; width: number; height: number }; // InputZone területe
   readonly events: EventBus;
-  readonly narrator: Narrator;
+  readonly sound: SoundService;
   readonly clock: Clock;           // performance.now() wrapper, tesztben mockolható
   readonly input: InputZone;
   readonly rng: Rng;               // seedelhető, tesztelhető
@@ -175,27 +175,25 @@ db.version(1).stores({
 - **Import:** a séma és a verzió validálása, majd migráció, majd tranzakcionális felülírás.
 - Induláskor `navigator.storage.persist()`.
 
-## Hang (Narrator)
+## Hang (SoundService)
+Nincs beszéd, narráció vagy hangfájl. Csak szintetizált effekthangok szólnak, a minta az `auto-versenyzo` repó `src/services/AudioService.ts` fájlja.
 ```ts
-type PhraseKey =
-  | 'common.start' | 'common.continue' | 'common.goodbye'
-  | 'statue.intro' | 'statue.midHint' | 'statue.ruleSwitch' | 'statue.outro'
-  | 'peek.intro' | 'peek.animal.bunny' | 'peek.animal.bear' | 'peek.parentPrompt'
-  | 'coop.together';
+type SoundName = 'tap' | 'feed' | 'sleepHum' | 'stretch' | 'peek' | 'arrive' | 'ruleSwitch' | 'reward' | 'place';
 
-interface Narrator {
-  unlock(): Promise<void>;                 // „Kezdjük!” gombnál, AudioContext.resume()
-  preload(keys: PhraseKey[]): Promise<void>;
-  say(key: PhraseKey): Promise<void>;      // resolve, amikor elhangzott
-  stop(): void;
+interface SoundService {
+  unlock(): Promise<void>;          // „Kezdjük!” gombnál: AudioContext létrehozása és resume()
+  play(name: SoundName): void;      // fire-and-forget, hiba esetén csendben nem szól
+  setEnabled(sound: boolean): void; // szülői beállítás
 }
 ```
-- Fő implementáció: `AudioFileNarrator` (előre generált `assets/voice/hu/<key>.m4a`, egyetlen `AudioContext`).
-- Fallback: `WebSpeechNarrator`, csak hiányzó fájl esetén. Ennek iOS-gondjai: gyenge hangok, gesztushoz kötött indítás, a többi hang lehalkítása.
-- Generálás egy szkripttel (`scripts/generate-voice.*`) a `phrases.hu.json`-ból. A hangforrás: macOS `say`, ha van magyar hang, vagy felhős neurális TTS, vagy helyi Piper. A kimenet commitolva van, CI-ban nem generálunk.
+- Implementáció: `WebAudioSoundService`. Egyetlen `AudioContext` és master gain. A hang egy `Note[]` (frekvencia, opcionális csúszás `f2`, kezdés, hossz, csúcs, `sine`/`triangle`).
+- Puha karakter: 30 ms felfutás, exponenciális lecsengés, 0,12–0,35 csúcshangerő, pentaton hangok, nincs disszonancia.
+- **Nincs hibahang.** A no-go-ra koppintásnál a `stretch` egy barátságos, lefelé csúszó hang.
+- iOS: minden `pointerup` újraéleszti az `interrupted` állapotú contextet. `navigator.audioSession.type = 'playback'`, ahol elérhető, hogy a némító kapcsoló ne némítsa.
+- Az `AudioContext` factory-n át jön, így a szolgáltatás böngésző nélkül unit-tesztelhető.
 
 ## PWA és GitHub Pages
-- `ng add @angular/pwa`. Az `ngsw-config.json` prefetch-eli az app shellt és a hangfájlokat, a sprite-okat lazy töltjük.
+- `ng add @angular/pwa`. Az `ngsw-config.json` prefetch-eli az app shellt. Hang- és képfájl nincs, mert a hang szintetizált, a grafika kódban rajzolt.
 - Manifest: `start_url` és `scope` = `/<repo>/`, `display: standalone`, `orientation: landscape`.
 - Standalone-ellenőrzés: `matchMedia('(display-mode: standalone)')`. Ha hamis, egy telepítési útmutató képernyő jön, játék nélkül.
 - Frissítés: `SwUpdate.versionUpdates`, jelzés a szülői felületen, váltás a következő indításkor.

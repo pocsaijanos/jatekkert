@@ -13,7 +13,9 @@
 - Közös, gyarapodó világ („Játékkert”). Az új elemet a gyerek **szabadon** helyezi el.
 - Motiváció: azonnali visszajelzés, közös világ, záró rituálé. Nincs streak, véletlen jutalom vagy időnyomás.
 - Szobor: Go/No-Go 5 szinttel, a **szabálycsere már az MVP része**.
-- Hang: **TTS**, előre generált fájlokkal (`AudioFileNarrator`). A Web Speech API csak fallback.
+- Hang: **nincs beszéd és nincs TTS** (a fejlesztő döntése, 2026-12-20). Csak szintetizált effekthangok szólnak (`SoundService`), a minta az `auto-versenyzo` repó `AudioService`-e.
+- Grafika: kódban rajzolt vektoros formák az MVP-hez.
+- Repó: `pocsaijanos/jatekkert`, `base-href`: `/jatekkert/`.
 - Két gyerek egymás mellett, egy iPaden: a bal oldal a húgé, a jobb a bátyé. A közös játékok aszimmetrikus szerepekkel működnek.
 - Közös játékok: **Kukucs-Etetés** és **Almaszüret**.
 - Ütemezés:
@@ -22,10 +24,7 @@
   - 3. fázis: Kapunyitó, kamera.
 
 ## Nyitott kérdések (a fejlesztőtől kérdezd meg, ha szükséges)
-- A TTS hangforrása: macOS `say` magyar hang, felhős neurális TTS vagy Piper?
-- Grafika: saját rajz, ingyenes asset-csomag (licenc!) vagy egyszerű vektoros formák az MVP-hez?
-- A repó neve és a GitHub-felhasználónév (a `base-href` miatt).
-- Kell-e egyszemélyes játék a húgnak később (például Kukucs egyedül)?
+- Kell-e egyszemélyes játék a húgnak később (például Kukucs egyedül)? A fejlesztő még nem döntött.
 
 ## 1. fázis – teendők sorrendben
 1. **Projekt váza**
@@ -35,7 +34,7 @@
 2. **Platformréteg**
    - `GameHostComponent` (Pixi Application, `runOutsideAngular`, resize, DPR).
    - `Clock`, `Rng` (seedelhető), `EventBus`, `InputZone` (Pointer Events, két zóna).
-   - `Narrator` interfész, `AudioFileNarrator` és egy „Kezdjük!” unlock-képernyő.
+   - `SoundService` interfész, `WebAudioSoundService` és egy „Kezdjük!” unlock-képernyő.
    - Standalone-ellenőrzés, telepítési útmutató képernyő, `storage.persist()`.
 3. **Perzisztencia és domain**
    - Dexie séma (`jatekkert-v1`), repository-k.
@@ -49,7 +48,7 @@
    - `StatueResult` mentése, adaptív szint.
 5. **Kukucs-Etetés**
    - `CoopSession`, közös sáv, két `InputZone`.
-   - Húg oldala: bokor koppintásra, állat felbukkanása hanggal, átsétál a sávon.
+   - Húg oldala: bokor koppintásra, állat felbukkanása effekthanggal, átsétál a sávon.
    - Báty oldala: a Szobor logikájának újrahasznosítása, reakcióidő a megérkezéstől.
    - Két `SessionResult`, közös jutalom (`earnedBy: [húg, báty]`).
 6. **Világ és rituálé**

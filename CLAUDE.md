@@ -14,7 +14,8 @@ Mielőtt bármit építesz, olvasd el:
 - Angular service worker (`@angular/pwa`, `ngsw`).
 - TypeScript strict mód.
 - Tesztek: Vitest vagy Jest a domain-logikára (állapotgépek, nehézség, jutalmak). A Pixi-rendering nincs unit-tesztelve.
-- Hang: előre generált TTS-fájlok (`assets/voice/hu/*.m4a`), Web Audio lejátszással. A Web Speech API csak fallback.
+- Hang: nincs beszéd és nincs narráció. Csak rövid, puha, Web Audióval szintetizált effekthangok szólnak (`SoundService`, a minta az `auto-versenyzo` repó `AudioService`-e). Nincsenek hangfájlok.
+- Grafika: kódban rajzolt vektoros formák (Pixi `Graphics`). Nincs külső asset.
 
 ## Architektúra elvek
 - Rétegezett felépítés: shell (Angular) → játékmodulok (Pixi) → domain-szolgáltatások → repository (Dexie).
@@ -29,7 +30,7 @@ Mielőtt bármit építesz, olvasd el:
 - Nincs streak, ranglista, véletlen jutalom, visszaszámláló.
 - Egy kör 1,5–2 perc, egy alkalom legfeljebb ~10 perc. Az időt lemenő nap jelzi, nem szám.
 - A célpontok legalább ~60 pt-osak, a 2 évesnél nagyobbak.
-- Nincs olvasást igénylő UI a gyerekeknek: hang és kép.
+- Nincs olvasást igénylő UI a gyerekeknek: kép, animáció és effekthang. Az utasítást a látvány adja (mutató kéz, mozgó figura), nem a szöveg vagy a beszéd.
 - A szülői felület kapu mögött van (hosszú nyomás vagy egyszerű számolás).
 
 ## Adatvédelem

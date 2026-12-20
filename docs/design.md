@@ -8,7 +8,7 @@
 ## Képernyőidő
 - A WHO szerint 2–4 évesen legfeljebb 1 óra képernyőidő naponta, ennél kevesebb a jobb.
 - Egy alkalom legfeljebb ~10 perc: bemelegítés, 2 játék, záró rituálé.
-- A 2 évesnél felnőtt jelenléte javasolt. A narráció időnként megszólítja a szülőt is.
+- A 2 évesnél felnőtt jelenléte javasolt. Az első alkalmaknál a szülő szóban magyarázza el a játékot, az app nem beszél.
 
 ## Játékok és ütemezés
 | Játék | Kik | Fázis | Motor |
@@ -34,7 +34,7 @@
 - Az ingerek sziluettben is különbözzenek, ne csak színben.
 
 ### Egy kör
-1. Bemutató: első alkalommal vagy hosszabb szünet után. Narráció, majd 4 gyakorló próba, amelyek nem számítanak.
+1. Bemutató: első alkalommal vagy hosszabb szünet után. Vizuális demó: egy mutató kéz megeteti a nyuszit, a macit pedig kikerüli. Utána 4 gyakorló próba következik, amelyek nem számítanak.
 2. 20 próba.
 3. Lezárás, jutalom a `pendingRewards`-ba.
 
@@ -51,7 +51,7 @@ Egy próba: szünet (ISI) → előbukkanás (200 ms) → látható ablak → elt
 
 - Sorrend: az első 3 próba mindig go. Legfeljebb 2 no-go jöhet egymás után.
 - Az ISI kap ±200 ms jittert, hogy ne lehessen ritmusra koppintani.
-- **Szabálycsere (az MVP része):** félidőben szünet, majd narráció: „Hoppá! A maci felébredt és éhes. A nyuszi most alszik!” A látvány is megfordul. Utána 2 gyakorló próba, majd folytatás `ruleSet: 'B'`-vel.
+- **Szabálycsere (az MVP része):** félidőben szünet és `ruleSwitch` hang. Animációval látszik, hogy a maci felébred és éhes lesz, a nyuszi pedig elalszik. A látvány megfordul, a mutató kéz egyszer bemutatja az új szabályt. Utána 2 gyakorló próba, majd folytatás `ruleSet: 'B'`-vel.
 
 ### Adaptív nehézség
 - `accuracy = (goHits + noGoWithheld) / totalTrials`
@@ -75,20 +75,20 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 
 ### Szélső esetek
 - Egy próbára csak az első koppintás számít (multi-touch, tenyér).
-- `visibilitychange` esetén szünet, visszatéréskor a figura megkérdezi: „Folytatjuk?”
-- Ha 3 egymást követő go-próbára sincs reakció: szünet, a figura megszólítja a gyereket. Ez nem számít hibának.
-- Hang: a „Kezdjük!” gomb oldja fel az `AudioContext`-et.
+- `visibilitychange` esetén szünet, visszatéréskor a figura integet, és egy nagy „lejátszás” ikon jelenik meg.
+- Ha 3 egymást követő go-próbára sincs reakció: szünet, a figura integet, és felhangzik egy halk `peek` hang. Ez nem számít hibának.
+- Hang: a „Kezdjük!” gomb (ikon) oldja fel az `AudioContext`-et.
 
 ---
 
 ## 2. Kukucs-Etetés (közös, MVP)
-**Húg (bal oldal):** koppint egy nagy bokorra, előbújik egy állat a hangjával („Ez a nyuszi!”). Az állat átsétál a középső sávon a báty oldalára.
+**Húg (bal oldal):** koppint egy nagy bokorra, előbújik egy állat a `peek` hanggal (rövid, állatonként eltérő dallam). Az állat átsétál a középső sávon a báty oldalára.
 **Báty (jobb oldal):** a Szobor szabályai szerint dönt: az éhes állatot megeteti, az alvót békén hagyja.
 
 - A húg oldala mindig ok–okozat. A felfedés mozdulata fejlődhet: koppintás → söprés (`GestureProgression`).
 - A báty oldala a Szobor motorja a saját szintjén. Reakcióidő: az állat megérkezésétől.
 - **Segítés:** ha a húg 5 másodpercig nem koppint, a bokor megmozdul. A báty rámutathat. A báty hibájára a maci vicces nyújtózással reagál.
-- **Közös eredmény:** a megetetett állatok beköltöznek a közös világba („Együtt etettétek meg!”).
+- **Közös eredmény:** a megetetett állatok beköltöznek a közös világba (közös `reward` dallam, a két avatar összeölelkezik).
 
 ---
 
@@ -104,7 +104,7 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 **Húg:** koppint a fára (később söpréssel rázza), és lehullik egy gyümölcs.
 **Báty:** a gyümölcsöt kosárba húzza. Szintek: 2 kosár szín szerint → 3 kosár → forma szerint → szabálycsere a kör közben.
 
-- **Segítés:** a báty kérhet („Pirosat kérek!”), a figura megismétli, és a megfelelő ág megmozdul.
+- **Segítés:** a báty rámutathat vagy szólhat a húgnak, és a fa megmozdítja a megfelelő ágat.
 - Rossz kosár esetén a gyümölcs visszagurul, nincs hibahang.
 - **Közös eredmény:** gyümölcsös nő a közös világban.
 
@@ -123,11 +123,11 @@ A húg nyomva tartja a kaput (egy nagy gomb), a báty közben átvezeti a katic�
 
 ## Profilok
 - `ageBand: 'toddler' | 'preschool'` határozza meg, melyik szerepet és melyik játékokat kapja a gyerek.
-- Avatar- és színválasztás képpel és hanggal, alapértelmezett „lányos/fiús” szín nélkül.
-- A narráció a gyerek avatarnevét használja.
+- Avatar- és színválasztás képpel és effekthanggal, alapértelmezett „lányos/fiús” szín nélkül.
+- Az avatar jelenik meg a gyerek oldalán, név nincs kiírva.
 - Egyéni pontszám nincs, a közös eredmény mindig közös.
 
 ## Hang
-- Előre generált magyar TTS-fájlok fix mondatokhoz (`phrases.hu.json` → `assets/voice/hu/<key>.m4a`).
-- Lejátszás Web Audióval, a „Kezdjük!” gombbal feloldott `AudioContext`-tel.
-- A szövegek listája a `docs/architecture.md`-ben és a `phrases.hu.json`-ban van.
+- Nincs beszéd és nincs narráció. Az utasítást a látvány adja, a magyarázatot az elején a szülő.
+- Rövid, puha, szintetizált effekthangok szólnak (`SoundService`, lásd `docs/architecture.md`). Hibahang nincs.
+- A szülői felületen ki lehet kapcsolni a hangot.
