@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  afterNextRender,
+  computed,
+  input,
+  signal,
+} from '@angular/core';
 
 /**
  * Lemenő nap: az alkalom idejét mutatja szám nélkül. 0-nál fent jár, 1-nél lement, és kijön a hold.
@@ -8,7 +15,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   selector: 'app-sun',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <svg viewBox="0 0 120 80" aria-hidden="true">
+    <svg viewBox="0 0 120 80" aria-hidden="true" [class.ready]="ready()">
       <rect width="120" height="80" rx="16" [attr.fill]="sky()" />
       @if (progress() < 1) {
         <circle cx="60" [attr.cy]="sunY()" r="16" fill="#f6c94a" />
@@ -27,8 +34,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       width: 100%;
       height: 100%;
     }
-    circle,
-    rect {
+    /* Csak az első rajz után animál: induláskor nincs „felkelő nap” vagy színátmenet. */
+    .ready circle,
+    .ready rect {
       transition:
         cy 4s linear,
         fill 4s linear;
@@ -37,6 +45,12 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 })
 export class Sun {
   readonly progress = input.required<number>();
+  protected readonly ready = signal(false);
+
+  constructor() {
+    afterNextRender(() => requestAnimationFrame(() => this.ready.set(true)));
+  }
+
   protected readonly sunY = computed(() => 18 + this.progress() * 52);
   protected readonly sky = computed(() => {
     const p = this.progress();

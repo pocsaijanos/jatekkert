@@ -36,8 +36,8 @@ import { Sun } from '../ui/sun';
             <ellipse cx="100" cy="98" rx="52" ry="30" fill="#c9733d" />
             <circle cx="142" cy="86" r="22" fill="#c9733d" />
             <path d="M132 86 q6 5 12 0" stroke="#3d4a3a" stroke-width="3" fill="none" />
-            <text x="160" y="50" font-size="22" fill="#f4f1de" font-weight="700">z</text>
-            <text x="172" y="30" font-size="28" fill="#f4f1de" font-weight="700">z</text>
+            <text x="160" y="50" font-size="22" fill="#8fa0c4" font-weight="700">z</text>
+            <text x="172" y="30" font-size="28" fill="#8fa0c4" font-weight="700">z</text>
           </svg>
         </div>
         <div class="tiles">

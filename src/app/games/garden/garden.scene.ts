@@ -109,7 +109,7 @@ export class GardenScene {
           .fill(0x9cc3e6);
       if (id === 'hill')
         this.ground
-          .ellipse(r.x + r.width * 0.5, r.y + 10, r.width * 0.45, r.height * 0.18)
+          .ellipse(r.x + r.width * 0.5, r.y + r.height * 0.22, r.width * 0.4, r.height * 0.14)
           .fill(0xc9c08f);
     }
     this.basket.position.set(width / 2, height * 0.94);
