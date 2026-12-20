@@ -10,6 +10,9 @@ import { provideRouter } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { PlatformService } from './core/platform/platform.service';
+import { provideDexieData } from './data/tokens';
+import { ProfileService } from './services/profile.service';
+import { WorldService } from './services/world.service';
 import { SOUND_SERVICE } from './core/sound/sound.service';
 import { WebAudioSoundService } from './core/sound/web-audio-sound.service';
 
@@ -29,10 +32,21 @@ export const appConfig: ApplicationConfig = {
           inject(DOCUMENT),
         ),
     },
+    provideDexieData(),
     provideAppInitializer(() => {
       const platform = inject(PlatformService);
       // Nem várjuk meg: az indulást nem lassíthatja.
       if (platform.isStandalone()) void platform.requestPersistentStorage();
+    }),
+    provideAppInitializer(async () => {
+      const profiles = inject(ProfileService);
+      const world = inject(WorldService);
+      // Ha az IndexedDB nem elérhető (pl. privát mód), az app akkor is induljon el, üres állapottal.
+      try {
+        await Promise.all([profiles.load(), world.load()]);
+      } catch (err) {
+        console.error('Adatbetöltési hiba', err);
+      }
     }),
   ],
 };

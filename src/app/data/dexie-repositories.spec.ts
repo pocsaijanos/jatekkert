@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto';
 import { PlayerProfile, StoredSession } from '../domain/model';
 import { initialWorld } from '../domain/world/world.logic';
 import { JatekkertDb } from './db';
