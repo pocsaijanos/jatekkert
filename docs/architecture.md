@@ -26,19 +26,20 @@ Statikus PWA backend nélkül. A repó `pocsaijanos/jatekkert`, így a Pages cí
 
 ## Fő interfészek
 ```ts
-type GameId = 'statue' | 'peek-feed' | 'path' | 'harvest' | 'gate';
+type GameId = 'statue' | 'peek-feed' | 'path' | 'harvest' | 'gate' | 'playground'; // playground: fejlesztői játszótér
 type Skill = 'inhibition' | 'working-memory' | 'flexibility' | 'fine-motor' | 'cause-effect';
 type AgeBand = 'toddler' | 'preschool';
 
 interface GameContext {
   readonly stage: import('pixi.js').Container;
-  readonly bounds: { x: number; y: number; width: number; height: number }; // InputZone területe
-  readonly events: EventBus;
+  readonly bounds: Rect;            // az InputZone aktuális területe, átméretezéskor változik (getter)
+  readonly events: EventBus<GameEvents>;
   readonly sound: SoundService;
   readonly clock: Clock;           // performance.now() wrapper, tesztben mockolható
   readonly input: InputZone;
   readonly rng: Rng;               // seedelhető, tesztelhető
   readonly player: PlayerProfile;
+  onFrame(cb: (now: number, dtMs: number) => void): Unsubscribe; // szünetben nem hív, dt ≤ 100 ms
 }
 
 interface GameModule<TLevel = unknown, TResult extends SessionResult = SessionResult> {
@@ -68,6 +69,32 @@ interface GestureProgression {           // 2 évesnek: szint helyett mozdulatt�
   next(history: readonly GestureAttempt[]): 'tap' | 'swipe' | 'drag';
 }
 ```
+
+### Platformréteg (megvalósítva, `src/app/core/`)
+| Elem | Fájl | Megjegyzés |
+|---|---|---|
+| `Clock`, `PerformanceClock`, `FakeClock` | `core/clock.ts` | a `FakeClock` állapotgép-tesztekhez |
+| `Rng`, `SeededRng` | `core/rng.ts` | mulberry32: `next`, `int`, `pick`, `shuffle` |
+| `EventBus<TEvents>` | `core/event-bus.ts` | típusos, szinkron; egy handler hibája nem állítja meg a többit |
+| `PointerRouter`, `layoutZones` | `core/input/pointer-router.ts` | tiszta logika: zóna a `pointerdown` helyéből, `pointerId`-kötés az elengedésig |
+| `InputSurface`, `InputZone` | `core/input/input-surface.ts` | DOM-adapter; események: `down`/`move`/`up`/`cancel`; `t` = `event.timeStamp` (ugyanaz az időalap, mint a `performance.now()`, de a bemenet idejét adja) |
+| `FrameScheduler` | `core/game/frame-scheduler.ts` | korlátos `dt`, szünet után az első képkocka `dt = 0` |
+| `GameHost` | `core/game/game-host.ts` | Pixi v8, `resizeTo`, DPR ≤ 2, WebGL; 1 modul = `full`, 2 modul = `left`/`right` zóna; `visibilitychange` → szünet, folytatás csak koppintásra |
+| `SoundService`, `WebAudioSoundService` | `core/sound/` | `SOUND_SERVICE` InjectionToken |
+| `PlatformService` | `core/platform/platform.service.ts` | standalone-felismerés, `storage.persist()`, `?bongeszo=1` |
+
+- A koordináták a `GameHost` felületén CSS-pixelek. A stage, az `InputZone` és a `bounds` ugyanabban a rendszerben van, a modul saját `Container`-e nincs eltolva.
+- A `GameHost` a `games` inputot csak induláskor olvassa. Játékot váltani a komponens újralétrehozásával lehet.
+- Közös játéknál a `GameHost` két modult kap, ezek a megosztott `EventBus`-on érik el egymást. A `CoopSession` erre épül.
+
+### Shell-útvonalak
+| Útvonal | Guard | Tartalom |
+|---|---|---|
+| `/` | `standaloneGuard` | „Kezdjük!” (hang-unlock), később profilválasztó |
+| `/telepites` | – | telepítési útmutató a szülőnek (Safari-tab) |
+| `/jatszoter` | `standaloneGuard`, `startedGuard` | fejlesztői játszótér: két zóna, koppintásra virág |
+
+A `standaloneGuard` engedi a devet és a `?bongeszo=1` paramétert (`sessionStorage`: `jatekkert-allow-browser`), hogy a Pages-deploy asztali böngészőből is kipróbálható legyen. A `startedGuard` újratöltéskor a `/`-re visz, mert a hangot csak gesztus oldhatja fel.
 
 ### Szobor-specifikus típusok
 ```ts

@@ -32,11 +32,14 @@
    - `docker-compose.yml` (dev), `.github/workflows/deploy.yml` (lásd `architecture.md`). ✓ A dev-konténert a cloud-sessionben nem tudtuk elindítani (Docker Hub rate limit), csak a compose-konfig és az entrypoint logikája lett ellenőrizve.
    - Egy „Hello” oldal (virág + futási mód kijelzése). Lokálisan `/jatekkert/` alatt ellenőrizve: a service worker regisztrál, a manifest betölt. A `main` deployolva van: https://pocsaijanos.github.io/jatekkert/. **Hátravan:** iPad-teszt (HTTPS, kezdőképernyő, a „Kezdőképernyőről fut ✓” felirat).
    - Pages-beállítás, buktatók: (1) a Settings › Pages Source legyen „GitHub Actions”, különben a `deploy-pages` 404-et ad. (2) A `github-pages` environment a Pages bekapcsolásakor az akkori alapértelmezett ágat jegyzi be fix deploy-szabályként. Ha az nem a `main`, a deploy „Branch "main" is not allowed” hibával bukik el. Ilyenkor a Settings › Environments › github-pages alatt kell felvenni a `main`-t.
-2. **Platformréteg**
+2. **Platformréteg** – *kész (2026-12-20), az iPad-teszt hiányzik: `/jatszoter`*
    - `GameHostComponent` (Pixi Application, zoneless, resize, DPR).
    - `Clock`, `Rng` (seedelhető), `EventBus`, `InputZone` (Pointer Events, két zóna).
    - `SoundService` interfész, `WebAudioSoundService` és egy „Kezdjük!” unlock-képernyő.
    - Standalone-ellenőrzés, telepítési útmutató képernyő, `storage.persist()`.
+   - Ellenőrizve: 55 unit teszt, valamint Playwright-futás a prod buildön `/jatekkert/` alatt (telepítési útmutató, Kezdjük!, két zóna, szünet és folytatás).
+   - **iPad-teszt listája:** a hang megszólal-e (a némító kapcsolóval is), két kéz egyszerre a két oldalon, átcsúszó ujj, háttérbe tétel és visszatérés, elforgatás, valamint a virágok mérete a gyerek ujjához képest.
+   - Eltérések a tervtől: a `GameContext` kapott egy `onFrame()`-et (a képkocka-ciklus a hosté, így szünetben áll), a `bounds` élő getter, és a `GameId` kiegészült a `playground` értékkel.
 3. **Perzisztencia és domain**
    - Dexie séma (`jatekkert-v1`), repository-k.
    - `ProfileService` (két profil, `ageBand`, avatar).
