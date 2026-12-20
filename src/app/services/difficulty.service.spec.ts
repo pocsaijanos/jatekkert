@@ -43,3 +43,13 @@ describe('DifficultyService', () => {
     expect(await svc.nextLevel('boy', 'playground', 1)).toBe(1);
   });
 });
+
+describe('DifficultyService.nextLevelWith', () => {
+  it('a még el nem mentett kört is beszámítja', async () => {
+    const { svc, store } = setup();
+    await store.add(statue('2026-12-20T10:00:00Z', 2, 0.9));
+    expect(await svc.nextLevelWith('boy', 'statue', statue('2026-12-20T10:02:00Z', 2, 0.9))).toBe(
+      3,
+    );
+  });
+});

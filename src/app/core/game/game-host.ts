@@ -7,6 +7,7 @@ import {
   afterNextRender,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -19,7 +20,14 @@ import { InputLayout, InputZoneId } from '../input/pointer-router';
 import { SeededRng } from '../rng';
 import { SOUND_SERVICE } from '../sound/sound.service';
 import { FrameScheduler } from './frame-scheduler';
-import { GameContext, GameEvents, GameModule, PlayerProfile, SessionResult } from './game.types';
+import {
+  GameContext,
+  GameEvents,
+  GameModule,
+  MODULE_FINISHED,
+  PlayerProfile,
+  SessionResult,
+} from './game.types';
 
 export interface HostedGame {
   readonly module: GameModule;
@@ -79,6 +87,8 @@ const ZONES: Record<number, { layout: InputLayout; ids: InputZoneId[] }> = {
 })
 export class GameHost {
   readonly games = input.required<readonly HostedGame[]>();
+  /** Minden modul végzett: az eredmények játékosonként (a modulok sorrendjében). */
+  readonly finished = output<SessionResult[]>();
 
   protected readonly paused = signal(false);
 
@@ -162,6 +172,13 @@ export class GameHost {
     app.ticker.add(() => this.scheduler.tick(this.clock.now()));
 
     this.running = games;
+    const done = new Set<unknown>();
+    this.events.on(MODULE_FINISHED, (e) => {
+      done.add((e as { playerId?: unknown }).playerId);
+      // Egy esemény-kör végén zárunk, hogy a modul még befejezhesse a saját eseménykezelését.
+      if (done.size >= games.length)
+        queueMicrotask(() => this.running.length && this.finished.emit(this.stop()));
+    });
     games.forEach((g, i) => {
       const stage = new Container();
       app.stage.addChild(stage);

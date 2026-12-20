@@ -38,6 +38,14 @@ export class SessionService {
    * Egy kör lezárása: a körök mentése (közös játéknál játékosonként), majd a jutalom.
    * A mentés az elsődleges: ha a jutalom elbukik, a kör adatai akkor is megmaradnak.
    */
+  /** Az utolsó mentett kör (a bemutató döntéséhez: első alkalom vagy hosszabb szünet). */
+  async lastSession(
+    playerId: string,
+    gameId: SessionResult['gameId'],
+  ): Promise<SessionResult | null> {
+    return (await this.sessions.history(playerId, gameId, 1))[0] ?? null;
+  }
+
   async completeRound(results: readonly SessionResult[]): Promise<RoundOutcome> {
     const sessionIds: number[] = [];
     for (const r of results) sessionIds.push(await this.sessions.add(r));

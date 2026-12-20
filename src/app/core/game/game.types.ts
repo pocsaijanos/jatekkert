@@ -15,6 +15,12 @@ export type { AgeBand, GameId, PlayerProfile, SessionResult, Skill } from '../..
  */
 export type GameEvents = Record<string, unknown>;
 
+/**
+ * Host–modul szerződés: a modul ezzel jelzi, hogy a köre véget ért (payload: `{ playerId }`).
+ * A GameHost akkor zár, ha minden futó modulja jelzett.
+ */
+export const MODULE_FINISHED = 'module.finished';
+
 export type FrameCallback = (now: number, dtMs: number) => void;
 
 export interface GameContext {

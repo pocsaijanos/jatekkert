@@ -28,6 +28,13 @@ export class DifficultyService {
     return strategy ? strategy.next(current, await this.history(playerId, gameId)) : current;
   }
 
+  /** A most lezárt kört is figyelembe veszi (még nincs elmentve): ebből lesz a `levelUp`. */
+  async nextLevelWith(playerId: string, gameId: GameId, latest: SessionResult): Promise<number> {
+    const strategy = this.strategies[gameId];
+    if (!strategy) return latest.level;
+    return strategy.next(latest.level, [...(await this.history(playerId, gameId)), latest]);
+  }
+
   private history(playerId: string, gameId: GameId): Promise<SessionResult[]> {
     return this.sessions.history(playerId, gameId, HISTORY_LIMIT);
   }
