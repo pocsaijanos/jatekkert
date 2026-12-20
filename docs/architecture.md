@@ -62,6 +62,7 @@ interface SessionResult {
 }
 
 interface DifficultyStrategy<TResult extends SessionResult> {
+  start(history: readonly TResult[]): number;               // kezdőszint egy új alkalom elején
   next(current: number, history: readonly TResult[]): number;
 }
 
@@ -120,6 +121,7 @@ interface StatueTrial {
 
 interface StatueResult extends SessionResult {
   trials: StatueTrial[];
+  accuracy: number;          // (go-találat + visszatartott no-go/pillangó) / összes próba
   goHitRate: number;
   falseAlarmRate: number;
   distractorTapRate?: number;
@@ -127,6 +129,9 @@ interface StatueResult extends SessionResult {
   postSwitchAccuracy?: number;
 }
 ```
+
+- A mérőszámokat a `statueMetrics(trials)` (`domain/statue/statue.metrics.ts`) számolja, egy helyen. Az anticipáció go-nál nem találat, no-go-nál téves riasztás. A pillangó visszatartása helyes válasz.
+- A nehézséget a `StatueDifficulty` (`domain/difficulty/`) számolja, a `DifficultyService` a tárolt előzményekből (utolsó 10 kör) hívja. A félbehagyott kör nem számít. Feljebb lépni csak az aktuális szinten elért két egymást követő jó körrel lehet.
 
 ### Állapotgép (Szobor)
 ```
@@ -186,20 +191,40 @@ interface WorldState {
 - A `WorldService` az egyetlen író. Ő végzi a lerakást (szabadon, drag-and-drop) és a zónák feloldását, ha egy zóna megtelik.
 - A lerakatlan jutalom megmarad a következő indításig.
 
+### Megvalósítás (3. lépés)
+- **Tiszta logika** (`domain/world/world.logic.ts`, `domain/reward/`): `addPending` (idempotens), `placePending`, `moveItem`, `nextVariant` és `evaluateReward`. Bemenetük és kimenetük immutable állapot, a tesztekhez nem kell Angular.
+- **Szabálytábla** (`REWARD_RULES`): Szobor → virág, Kukucs → állat, Útvonal → ösvény, Almaszüret → fa. A feltétel csak `completed`, mert a teljesítménytől nem függ, hány elem jár. A szabály nélküli játék (játszótér) nem ad jutalmat.
+- **Nincs véletlen jutalom:** ha a szabály nem ad meg változatot, a `nextVariant` körbejár az elemtípus változatain a már megszerzett elemek száma alapján.
+- **Közös kör:** egy elem jár, `earnedBy` = mindkét játékos. Elég, ha egyikük eredménye teljesíti a szabályt.
+- **Zónák:** a nyílási sorrend rét → tópart → domb. A kapacitás `ZONE_CAPACITY` (12/12/16). Az a lerakás, amelyik megtölti a zónát, megnyitja a következőt, és a `place()` ezt visszaadja, hogy a UI ünnepelhessen. Teli vagy zárt zónába lerakni `WorldError`.
+- **`WorldService`:** minden írás egy Promise-láncon sorosítva fut, és a signal csak a sikeres mentés után frissül. A jutalom kiértékelése (`addPendingFrom(build)`) a sorosított szakaszon belül történik, mert a változat a világ állapotától függ.
+- **`SessionService.completeRound(results)`:** előbb elmenti a köröket játékosonként, aztán kiosztja a jutalmat. Ha a jutalom elbukik, a kör adatai akkor is megmaradnak. A jutalom `earnedFrom.sessionId`-je az első kör azonosítója.
+
 ## Perzisztencia (Dexie)
 ```ts
 db = new Dexie('jatekkert-v1');
 db.version(1).stores({
   profiles: 'id',
-  sessions: '++id, playerId, gameId, startedAt',
+  sessions: '++id, playerId, gameId, startedAt, [playerId+gameId+startedAt]',
   world:    'key',          // 'state' → WorldState
   settings: 'key',
 });
 ```
 - Minden kulcs és DB-név `jatekkert-` prefixet kap, mert a `<user>.github.io` origin közös.
 - A sémát a Dexie `version(n).upgrade()` migrálja. A régi mentést soha nem dobjuk el.
-- **Export:** JSON `{ schemaVersion, exportedAt, profiles, sessions, world, settings }`. iPaden `navigator.share({ files })`, fallback `<a download>`.
-- **Import:** a séma és a verzió validálása, majd migráció, majd tranzakcionális felülírás.
+- A `[playerId+gameId+startedAt]` összetett index a nehézség előzmény-lekérdezéséhez kell: egy játékos egy játékának utolsó N köre, rendezve.
+- **Portok és adapterek:** a repository-interfészek a `domain/repositories.ts`-ben vannak (`ProfileRepository`, `SessionRepository`, `WorldRepository`, `SettingsRepository`, `SnapshotStore`). A Dexie-implementáció a `data/dexie-repositories.ts`-ben van, InjectionTokenek mögött (`provideDexieData()`). A tesztek a `data/testing/memory-repositories.ts` memóriás implementációját használják, ugyanazzal a szerződéssel.
+- **Profil törlése:** a profil köreit is törli, egy tranzakcióban. A világ elemei maradnak, mert a közös kert közös emlék.
+- A `StoredSession` = `SessionResult` + `id` + opcionális `details`. A Szobor a `StatueResult` összes mezőjét eltárolja, a próbákat is.
+- **Export:** JSON `{ app: 'jatekkert', schemaVersion, exportedAt, profiles, sessions, world, settings }`, a fájlnév `jatekkert-mentes-ÉÉÉÉ-HH-NN.json`. iPaden `navigator.share({ files })` (a megszakítás nem hiba), fallbackként `<a download>`.
+- **Import** (`domain/backup/backup.ts`):
+  1. JSON-ellenőrzés és `app`-ellenőrzés.
+  2. `schemaVersion`: újabb verzióból nem importálunk. Régebbiből a `MIGRATIONS` lépésenként hozza fel.
+  3. Kézi validátor (nincs új függőség), útvonalas hibaüzenetekkel (`profiles[0].avatar: …`).
+  4. Hivatkozási épség: ismétlődő profil, gazdátlan kör.
+  5. `SnapshotStore.replaceAll`: egyetlen Dexie-tranzakció, hibánál semmi nem változik. A session-azonosítók megmaradnak, mert a jutalmak hivatkoznak rájuk.
+  6. A profil- és világállapot újratöltése.
+- Induláskor egy app initializer betölti a profilokat és a világot. IndexedDB-hiba esetén (pl. privát mód) az app üres állapottal indul, nem akad el.
 - Induláskor `navigator.storage.persist()`.
 
 ## Hang (SoundService)
@@ -255,5 +280,6 @@ A repó **Settings › Pages** oldalán a Source legyen „GitHub Actions”.
   - `RewardService` szabályai;
   - `WorldService` (lerakás, zóna feloldása);
   - export/import körút.
-- A repository-k Dexie-tesztje `fake-indexeddb`-vel.
+- A repository-k Dexie-tesztje `fake-indexeddb`-vel. Ezt a `src/test-setup.ts` (`angular.json` → `test.options.setupFiles`) tölti be globálisan, mert a Dexie modul-betöltéskor rögzíti az `indexedDB`-t.
+- A szolgáltatás-tesztek (`services/*.spec.ts`) memóriás repository-val futnak (`provideMemoryData()`).
 - A Pixi-rendering manuális teszt iPaden.

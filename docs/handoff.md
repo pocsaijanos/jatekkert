@@ -40,11 +40,15 @@
    - Ellenőrizve: 55 unit teszt, valamint Playwright-futás a prod buildön `/jatekkert/` alatt (telepítési útmutató, Kezdjük!, két zóna, szünet és folytatás).
    - **iPad-teszt listája:** a hang megszólal-e (a némító kapcsolóval is), két kéz egyszerre a két oldalon, átcsúszó ujj, háttérbe tétel és visszatérés, elforgatás, valamint a virágok mérete a gyerek ujjához képest.
    - Eltérések a tervtől: a `GameContext` kapott egy `onFrame()`-et (a képkocka-ciklus a hosté, így szünetben áll), a `bounds` élő getter, és a `GameId` kiegészült a `playground` értékkel.
-3. **Perzisztencia és domain**
+3. **Perzisztencia és domain** – *kész (2026-12-20)*
    - Dexie séma (`jatekkert-v1`), repository-k.
    - `ProfileService` (két profil, `ageBand`, avatar).
    - `RewardService`, `WorldService` (`pendingRewards`, szabad lerakás), `DifficultyService`.
    - Export és import (`navigator.share`, validálás).
+   - Ellenőrizve: 139 unit teszt (domain, Dexie fake-indexeddb-vel, szolgáltatások memóriás tárolóval). A prod buildben létrejön a `jatekkert-v1` adatbázis.
+   - Rétegek: `domain/` (tiszta TS, portok), `data/` (Dexie-adapterek, tokenek), `services/` (Angular, signalok).
+   - Még nincs UI hozzá: a profilválasztó és a szülői felület (export, import) a 6. lépésben jön, a jutalom lerakása a világjelenettel.
+   - Nyitott (a 4–5. lépésben eldöntendő): a `GestureProgression` (a 2 éves mozdulat-progressziója) és a `ScreenTimeService` (lemenő nap) még nincs meg.
 4. **Szobor**
    - Próbasorozat-generátor (tiszta függvény + tesztek).
    - `StatueStateMachine` (fake clock tesztek), szabálycsere.
