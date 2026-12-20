@@ -6,7 +6,7 @@ Statikus PWA backend nélkül. A repó `pocsaijanos/jatekkert`, így a Pages cí
 ```
 ┌───────────────────────────── Angular shell ─────────────────────────────┐
 │  Routing · Profilválasztó · Szülői felület (kapu mögött) · Időkeret     │
-│  GameHostComponent (<canvas>, Pixi Application, runOutsideAngular)       │
+│  GameHostComponent (<canvas>, Pixi Application, zoneless)                │
 └───────────────┬─────────────────────────────────────────────────────────┘
                 │ GameContext (eventBus, sound, clock, input, rng)   
 ┌───────────────▼──────────────┐   ┌──────────────────────────────────────┐
@@ -194,37 +194,22 @@ interface SoundService {
 
 ## PWA és GitHub Pages
 - `ng add @angular/pwa`. Az `ngsw-config.json` prefetch-eli az app shellt. Hang- és képfájl nincs, mert a hang szintetizált, a grafika kódban rajzolt.
-- Manifest: `start_url` és `scope` = `/<repo>/`, `display: standalone`, `orientation: landscape`.
+- Manifest: `start_url` és `scope` = `./` (relatív, a `/jatekkert/` base-hez oldódik fel), `display: standalone`, `orientation: landscape`. iOS-hez `apple-touch-icon` és `apple-mobile-web-app-capable` meta. Az ikonokat az `npm run icons` generálja kódból.
 - Standalone-ellenőrzés: `matchMedia('(display-mode: standalone)')`. Ha hamis, egy telepítési útmutató képernyő jön, játék nélkül.
 - Frissítés: `SwUpdate.versionUpdates`, jelzés a szülői felületen, váltás a következő indításkor.
 
 ### GitHub Actions (`.github/workflows/deploy.yml`)
-```yaml
-name: deploy
-on: { push: { branches: [main] }, workflow_dispatch: {} }
-permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: true }
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm test -- --run
-      - run: npx ng build --base-href /${{ github.event.repository.name }}/
-      - run: cp dist/jatekkert/browser/index.html dist/jatekkert/browser/404.html
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: dist/jatekkert/browser }
-      - id: d
-        uses: actions/deploy-pages@v4
-```
+- Triggerek: push a `main`-re, `pull_request` és `workflow_dispatch`.
+- `build` job: `npm ci` → `npm test` → `ng build --base-href /<repo>/` → `404.html` másolat → `upload-pages-artifact@v5`. A Node-verzió a `.nvmrc`-ből jön.
+- `deploy` job: csak a `main`-en fut (`needs: build`), `deploy-pages@v5`. A `pages: write` és `id-token: write` jog csak ennél a jobnál van, a workflow szintjén `contents: read`.
+- Lokálisan ugyanezt adja az `npm run build:pages`.
+
 A repó **Settings › Pages** oldalán a Source legyen „GitHub Actions”.
 
 ## Docker (csak dev)
-- `docker-compose.yml`: egy `web` szolgáltatás, `node:22-alpine`, `npm ci && npx ng serve --host 0.0.0.0 --poll 1000`. Bind mount, a `node_modules` named volume-ban (a host és a konténer eltérő platformja miatt).
+- `docker-compose.yml`: egy `web` szolgáltatás, `node:22.23-alpine` image, `npx ng serve --host 0.0.0.0 --poll 1000`. Bind mount, a `node_modules` named volume-ban, mert a host (macOS) és a konténer (Linux/musl) natív binárisai eltérnek.
+- `docker/dev-entrypoint.sh`: az `npm ci` csak akkor fut, ha a `package-lock.json` hash-e eltér a volume-ban tárolt stamptől. Így az `up` gyors, és lockfile-váltás után sem marad elavult a `node_modules`.
+- Teszt konténerben: `docker compose run --rm web npm test`.
 - Prodban nincs konténer, a Pages szolgál ki.
 - iPad-teszt kamerával vagy service workerrel csak HTTPS-en megy: a Pages deployon vagy egy preview-n teszteljünk.
 

@@ -27,12 +27,12 @@
 - Kell-e egyszemélyes játék a húgnak később (például Kukucs egyedül)? A fejlesztő még nem döntött.
 
 ## 1. fázis – teendők sorrendben
-1. **Projekt váza**
-   - Angular app (`jatekkert`), standalone, strict mód, `@angular/pwa`, Vitest vagy Jest.
-   - `docker-compose.yml` (dev), `.github/workflows/deploy.yml` (lásd `architecture.md`).
-   - Egy üres „Hello” oldal deployolva a Pages-re. Ellenőrzés: HTTPS-en nyílik iPaden, és a kezdőképernyőre tehető.
+1. **Projekt váza** – *kész (2026-12-20), egy ellenőrzés hiányzik: lásd lent*
+   - Angular 22 app (`jatekkert`), standalone, zoneless, strict mód, `@angular/pwa`, Vitest. ✓
+   - `docker-compose.yml` (dev), `.github/workflows/deploy.yml` (lásd `architecture.md`). ✓ A dev-konténert a cloud-sessionben nem tudtuk elindítani (Docker Hub rate limit), csak a compose-konfig és az entrypoint logikája lett ellenőrizve.
+   - Egy „Hello” oldal (virág + futási mód kijelzése). Lokálisan `/jatekkert/` alatt ellenőrizve: a service worker regisztrál, a manifest betölt. **Hátravan:** merge a `main`-re, a Pages Source átállítása „GitHub Actions”-re, majd iPad-teszt (HTTPS, kezdőképernyő, a „Kezdőképernyőről fut ✓” felirat).
 2. **Platformréteg**
-   - `GameHostComponent` (Pixi Application, `runOutsideAngular`, resize, DPR).
+   - `GameHostComponent` (Pixi Application, zoneless, resize, DPR).
    - `Clock`, `Rng` (seedelhető), `EventBus`, `InputZone` (Pointer Events, két zóna).
    - `SoundService` interfész, `WebAudioSoundService` és egy „Kezdjük!” unlock-képernyő.
    - Standalone-ellenőrzés, telepítési útmutató képernyő, `storage.persist()`.
