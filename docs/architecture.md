@@ -93,7 +93,7 @@ interface GestureProgression {           // 2 évesnek: szint helyett mozdulatt�
 | Útvonal | Guard | Tartalom |
 |---|---|---|
 | `/` | `standaloneGuard` | „Kezdjük!” (hang-unlock, új alkalom indul) → `/otthon` |
-| `/telepites` | – | telepítési útmutató a szülőnek (Safari-tab) |
+| `/telepites` | `installGuideGuard` | telepítési útmutató a szülőnek (Safari-tab); standalone módban a `/`-re visz, mert az iOS az útmutató URL-jét is elmentheti indulási címként. Alul hibakereső sor: felismert `display-mode`, `navigator.standalone`, útvonal |
 | `/otthon` | `standaloneGuard`, `startedGuard` | szöveg nélküli csempék: Szobor (óvodás profilonként), Kukucs-Etetés (ha van húg és báty), Kert; lemenő nap; szülői kapu (fogaskerék) |
 | `/jatek/szobor/:playerId` | `standaloneGuard`, `startedGuard` | Szobor egy játékosnak; a végén mentés, szintlépés, jutalom → `/kert` |
 | `/jatek/kukucs` | `standaloneGuard`, `startedGuard` | Kukucs-Etetés: bal = első toddler, jobb = első preschool profil → `/kert` |

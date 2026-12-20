@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { standaloneGuard, startedGuard } from './shell/guards';
+import { installGuideGuard, standaloneGuard, startedGuard } from './shell/guards';
 
 export const routes: Routes = [
   {
@@ -9,6 +9,7 @@ export const routes: Routes = [
   },
   {
     path: 'telepites',
+    canActivate: [installGuideGuard],
     loadComponent: () => import('./shell/install-guide').then((m) => m.InstallGuide),
   },
   {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, inject } from '@angular/core';
 
 /** A szülőnek szól (ő olvas): így teheti a kezdőképernyőre az appot. */
 @Component({
@@ -49,9 +49,15 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <li>Válaszd a <strong>Főképernyőhöz adás</strong> pontot.</li>
         <li>Indítsd a Játékkertet a kezdőképernyőn lévő virág ikonról.</li>
       </ol>
+      <p class="diag">{{ diag }}</p>
     </main>
   `,
   styles: `
+    .diag {
+      margin-top: 32px;
+      font-size: 12px;
+      color: #9a9586;
+    }
     main {
       height: 100dvh;
       max-width: 36rem;
@@ -79,4 +85,14 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 })
 export class InstallGuide {
   protected readonly petals = [0, 72, 144, 216, 288];
+  /** Hibakereséshez: mit lát az app a futási módról (ha kezdőképernyőről indítva is ez az oldal jön). */
+  protected readonly diag = diagnose(inject(DOCUMENT).defaultView);
+}
+
+function diagnose(win: Window | null): string {
+  if (!win) return '';
+  const modes = ['standalone', 'fullscreen', 'minimal-ui', 'browser'];
+  const mode = modes.find((m) => win.matchMedia?.(`(display-mode: ${m})`).matches) ?? '?';
+  const nav = (win.navigator as Navigator & { standalone?: boolean }).standalone;
+  return `mód: ${mode} · navigator.standalone: ${String(nav)} · ${win.location.pathname}`;
 }
