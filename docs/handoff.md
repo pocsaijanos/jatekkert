@@ -27,10 +27,11 @@
 - Kell-e egyszemélyes játék a húgnak később (például Kukucs egyedül)? A fejlesztő még nem döntött.
 
 ## 1. fázis – teendők sorrendben
-1. **Projekt váza** – *kész (2026-12-20), egy ellenőrzés hiányzik: lásd lent*
+1. **Projekt váza** – *kész és deployolva (2026-12-20), az iPad-teszt hiányzik*
    - Angular 22 app (`jatekkert`), standalone, zoneless, strict mód, `@angular/pwa`, Vitest. ✓
    - `docker-compose.yml` (dev), `.github/workflows/deploy.yml` (lásd `architecture.md`). ✓ A dev-konténert a cloud-sessionben nem tudtuk elindítani (Docker Hub rate limit), csak a compose-konfig és az entrypoint logikája lett ellenőrizve.
-   - Egy „Hello” oldal (virág + futási mód kijelzése). Lokálisan `/jatekkert/` alatt ellenőrizve: a service worker regisztrál, a manifest betölt. **Hátravan:** merge a `main`-re, a Pages Source átállítása „GitHub Actions”-re, majd iPad-teszt (HTTPS, kezdőképernyő, a „Kezdőképernyőről fut ✓” felirat).
+   - Egy „Hello” oldal (virág + futási mód kijelzése). Lokálisan `/jatekkert/` alatt ellenőrizve: a service worker regisztrál, a manifest betölt. A `main` deployolva van: https://pocsaijanos.github.io/jatekkert/. **Hátravan:** iPad-teszt (HTTPS, kezdőképernyő, a „Kezdőképernyőről fut ✓” felirat).
+   - Pages-beállítás, buktatók: (1) a Settings › Pages Source legyen „GitHub Actions”, különben a `deploy-pages` 404-et ad. (2) A `github-pages` environment a Pages bekapcsolásakor az akkori alapértelmezett ágat jegyzi be fix deploy-szabályként. Ha az nem a `main`, a deploy „Branch "main" is not allowed” hibával bukik el. Ilyenkor a Settings › Environments › github-pages alatt kell felvenni a `main`-t.
 2. **Platformréteg**
    - `GameHostComponent` (Pixi Application, zoneless, resize, DPR).
    - `Clock`, `Rng` (seedelhető), `EventBus`, `InputZone` (Pointer Events, két zóna).
