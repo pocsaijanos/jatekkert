@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { SOUND_SERVICE } from '../core/sound/sound.service';
 import { MemoryStore, provideMemoryData } from '../data/testing/memory-repositories';
 import { initialWorld } from '../domain/world/world.logic';
 import { BackupService } from './backup.service';
@@ -19,7 +20,11 @@ function setup(navigator: Partial<Navigator> = {}) {
   const doc = document.implementation.createHTMLDocument();
   Object.defineProperty(doc, 'defaultView', { value: { navigator } });
   TestBed.configureTestingModule({
-    providers: [provideMemoryData(store), { provide: DOCUMENT, useValue: doc }],
+    providers: [
+      provideMemoryData(store),
+      { provide: DOCUMENT, useValue: doc },
+      { provide: SOUND_SERVICE, useValue: { setEnabled: () => undefined } },
+    ],
   });
   return {
     svc: TestBed.inject(BackupService),

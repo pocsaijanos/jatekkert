@@ -2,6 +2,7 @@ import { DOCUMENT, Injectable, inject } from '@angular/core';
 import { SNAPSHOT_STORE } from '../data/tokens';
 import { parseBackup, toBackup } from '../domain/backup/backup';
 import { ProfileService } from './profile.service';
+import { SettingsService } from './settings.service';
 import { WorldService } from './world.service';
 
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled';
@@ -17,6 +18,7 @@ export class BackupService {
   private readonly store = inject(SNAPSHOT_STORE);
   private readonly profiles = inject(ProfileService);
   private readonly world = inject(WorldService);
+  private readonly settings = inject(SettingsService);
   private readonly doc = inject(DOCUMENT);
 
   async exportFile(now = new Date()): Promise<File> {
@@ -51,7 +53,7 @@ export class BackupService {
     if (!parsed.ok) return parsed;
     const { app: _app, schemaVersion: _v, exportedAt: _at, ...snapshot } = parsed.backup;
     await this.store.replaceAll(snapshot);
-    await Promise.all([this.profiles.load(), this.world.load()]);
+    await Promise.all([this.profiles.load(), this.world.load(), this.settings.load()]);
     return { ok: true };
   }
 
