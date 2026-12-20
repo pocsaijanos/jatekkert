@@ -20,12 +20,24 @@ export class PlaygroundPage {
     {
       module: new TapGardenGame({ background: 0xf7e6ea, petals: [0xf2b8c6, 0xe89ab0, 0xf6c9a0] }),
       level: undefined,
-      player: { id: 'demo-left', avatar: 'bunny', ageBand: 'toddler' },
+      player: {
+        id: 'demo-left',
+        avatar: 'bunny',
+        color: '#f2b8c6',
+        ageBand: 'toddler',
+        createdAt: '',
+      },
     },
     {
       module: new TapGardenGame({ background: 0xe3eef7, petals: [0x9cc3e6, 0xb7a6e0, 0x8fd1c1] }),
       level: undefined,
-      player: { id: 'demo-right', avatar: 'bear', ageBand: 'preschool' },
+      player: {
+        id: 'demo-right',
+        avatar: 'bear',
+        color: '#9cc3e6',
+        ageBand: 'preschool',
+        createdAt: '',
+      },
     },
   ];
 }

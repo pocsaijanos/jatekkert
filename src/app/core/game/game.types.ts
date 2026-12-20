@@ -5,27 +5,9 @@ import type { InputZone } from '../input/input-surface';
 import type { Rect } from '../input/pointer-router';
 import type { Rng } from '../rng';
 import type { SoundService } from '../sound/sound.service';
+import type { GameId, PlayerProfile, SessionResult, Skill } from '../../domain/model';
 
-/** `playground`: fejlesztői játszótér a platformréteg kipróbálásához, nem kerül a gyerekmenübe. */
-export type GameId = 'statue' | 'peek-feed' | 'path' | 'harvest' | 'gate' | 'playground';
-export type Skill = 'inhibition' | 'working-memory' | 'flexibility' | 'fine-motor' | 'cause-effect';
-export type AgeBand = 'toddler' | 'preschool';
-
-export interface PlayerProfile {
-  readonly id: string;
-  readonly avatar: string;
-  readonly ageBand: AgeBand;
-}
-
-export interface SessionResult {
-  gameId: GameId;
-  playerId: string;
-  startedAt: string; // ISO
-  durationMs: number;
-  level: number;
-  completed: boolean;
-  levelUp: boolean;
-}
+export type { AgeBand, GameId, PlayerProfile, SessionResult, Skill } from '../../domain/model';
 
 /**
  * Játékszintű események (visszajelzés, koop-csővezeték). A konkrét játékok
