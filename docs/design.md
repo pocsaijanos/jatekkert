@@ -8,6 +8,8 @@
 ## Képernyőidő
 - A WHO szerint 2–4 évesen legfeljebb 1 óra képernyőidő naponta, ennél kevesebb a jobb.
 - Egy alkalom legfeljebb ~10 perc: bemelegítés, 2 játék, záró rituálé.
+- Az alkalom idejét a lemenő nap mutatja az otthon képernyőn (szám nélkül). Alapból 10 perc, a szülői felületen 5/10/15/20 percre állítható. Csak az előtérben töltött idő számít.
+- Ha lement a nap, a futó kör végigmegy, de újat nem lehet kezdeni: az otthon képernyőn alvó állat és csak a kert marad.
 - A 2 évesnél felnőtt jelenléte javasolt. Az első alkalmaknál a szülő szóban magyarázza el a játékot, az app nem beszél.
 
 ## Játékok és ütemezés

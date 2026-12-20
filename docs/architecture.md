@@ -86,14 +86,20 @@ interface GestureProgression {           // 2 évesnek: szint helyett mozdulatt�
 
 - A koordináták a `GameHost` felületén CSS-pixelek. A stage, az `InputZone` és a `bounds` ugyanabban a rendszerben van, a modul saját `Container`-e nincs eltolva.
 - A `GameHost` a `games` inputot csak induláskor olvassa. Játékot váltani a komponens újralétrehozásával lehet.
-- Közös játéknál a `GameHost` két modult kap, ezek a megosztott `EventBus`-on érik el egymást. A `CoopSession` erre épül.
+- Közös játéknál a `GameHost` két modult kap. Mindkét modul rajza a saját zónájára van vágva (maszk), így ami kilóg (pl. átsétáló állat), nem lóg át a másik oldalra.
+- **Kör vége:** a modul a `MODULE_FINISHED` (`'module.finished'`, payload `{ playerId }`) eseményt adja le a közös buszon. Ha minden modul jelzett, a `GameHost` leállítja őket, és a `finished` outputon kiadja a `SessionResult[]`-ot. A mentés, a szintlépés és a jutalom az oldal (shell) dolga, nem a modulé.
 
 ### Shell-útvonalak
 | Útvonal | Guard | Tartalom |
 |---|---|---|
-| `/` | `standaloneGuard` | „Kezdjük!” (hang-unlock), később profilválasztó |
+| `/` | `standaloneGuard` | „Kezdjük!” (hang-unlock, új alkalom indul) → `/otthon` |
 | `/telepites` | – | telepítési útmutató a szülőnek (Safari-tab) |
-| `/jatszoter` | `standaloneGuard`, `startedGuard` | fejlesztői játszótér: két zóna, koppintásra virág |
+| `/otthon` | `standaloneGuard`, `startedGuard` | szöveg nélküli csempék: Szobor (óvodás profilonként), Kukucs-Etetés (ha van húg és báty), Kert; lemenő nap; szülői kapu (fogaskerék) |
+| `/jatek/szobor/:playerId` | `standaloneGuard`, `startedGuard` | Szobor egy játékosnak; a végén mentés, szintlépés, jutalom → `/kert` |
+| `/jatek/kukucs` | `standaloneGuard`, `startedGuard` | Kukucs-Etetés: bal = első toddler, jobb = első preschool profil → `/kert` |
+| `/kert` | `standaloneGuard`, `startedGuard` | közös kert, záró rituálé (jutalom lerakása húzással) |
+| `/szulo` | `standaloneGuard` | szülői felület (csak a kapun át érhető el a UI-ból) |
+| `/jatszoter` | `standaloneGuard`, `startedGuard` | fejlesztői játszótér: két zóna, koppintásra virág (link a szülői felületen) |
 
 A `standaloneGuard` engedi a devet és a `?bongeszo=1` paramétert (`sessionStorage`: `jatekkert-allow-browser`), hogy a Pages-deploy asztali böngészőből is kipróbálható legyen. A `startedGuard` újratöltéskor a `/`-re visz, mert a hangot csak gesztus oldhatja fel.
 
@@ -142,21 +148,23 @@ Trials: ISI → Emerging(200ms) → Visible → Hiding(200ms) → next | Outro
 - Az állapotgép a `Clock`-ot és az `Rng`-t a `GameContext`-ből kapja, így determinisztikusan tesztelhető.
 
 ## Kooperatív játék
-```ts
-interface CoopSession {
-  readonly left: { player: PlayerProfile; role: 'revealer' };
-  readonly right: { player: PlayerProfile; role: 'responder' };
-  start(): void;
-  stop(): [SessionResult, SessionResult];   // játékosonként
-}
+A tervezett általános `CoopSession` helyett (egyelőre) egy konkrét, tiszta domain-objektum van: a `PeekFeedCoop` (`domain/peek/peek-feed.coop.ts`). Két `GameModule` osztozik rajta, az oldal (`PeekPage`) hozza létre és adja át mindkettőnek. Általánosítani az Almaszüretnél érdemes, amikor lesz második közös játék.
 
-// Kukucs-Etetés esemény-csővezeték
-revealer.on('revealed', animal => lane.send(animal));
-lane.on('arrived', animal => responder.present(animal));
-responder.on('resolved', r => events.emit('coop.resolved', r));
+```ts
+class PeekFeedCoop {                 // 12 állat, sorrend a báty Szobor-szintjéből (pillangó és szabálycsere nélkül)
+  readonly events: EventBus<{ revealed; arrived; resolved; hint; done }>;
+  get canReveal(): boolean;          // egyszerre egy állat van úton
+  reveal(): CoopAnimal | null;       // húg: bokor → az állat elindul a sávon
+  tick(dtMs: number): void;          // sáv: LANE_MS = 2400; 5 s tétlenség → 'hint'
+  resolve(trial: StatueTrial): void; // báty: a próba lezárult
+  get laneProgress(): number;        // 0..1, a két modul ebből rajzol (0–0,5 bal, 0,5–1 jobb)
+}
 ```
+- **Felfedő modul** (`games/peek/peek-revealer.game.ts`, bal): koppintás vagy söprés (`GestureProgression`) a bokorra; foglalt sávnál a bokor csak megrezzen. Az első felfedésig mutató kéz.
+- **Válaszoló modul** (`games/peek/peek-responder.game.ts`, jobb): az `arrived` eseményre egy `TrialRunner`-próba indul (a Szoboré), a látható ablak a báty szintjének `visibleMs` + 500 ms. A reakcióidő a megérkezéstől számít. Ez a modul hajtja a sávot (`coop.tick`), hogy képkockánként pontosan egyszer lépjen.
+- **`GestureProgression`:** 5 egymást követő befejezett koppintásos kör után söprés; ha egy söpréses körben legalább 3 segítség kellett, csendben visszavált koppintásra. A `SessionResult.level` a húgnál a mozdulat indexe.
+- **Eredmény:** `PeekRevealerResult` (`reveals`, `hints`) és `PeekResponderResult` (Szobor-metrikák). Közös jutalom: egy állat, `earnedBy` = mindkét játékos.
 - Két `InputZone` van a képernyő két felén. A `pointerdown` pozíciója dönti el, melyik zónáé az érintés, és a `pointerId` az elengedésig oda kötődik.
-- A báty oldala a Szobor logikáját használja újra. A reakcióidő a `lane.arrived` pillanatától számít.
 
 ## Jutalmak és világ
 ```ts
@@ -199,6 +207,21 @@ interface WorldState {
 - **Zónák:** a nyílási sorrend rét → tópart → domb. A kapacitás `ZONE_CAPACITY` (12/12/16). Az a lerakás, amelyik megtölti a zónát, megnyitja a következőt, és a `place()` ezt visszaadja, hogy a UI ünnepelhessen. Teli vagy zárt zónába lerakni `WorldError`.
 - **`WorldService`:** minden írás egy Promise-láncon sorosítva fut, és a signal csak a sikeres mentés után frissül. A jutalom kiértékelése (`addPendingFrom(build)`) a sorosított szakaszon belül történik, mert a változat a világ állapotától függ.
 - **`SessionService.completeRound(results)`:** előbb elmenti a köröket játékosonként, aztán kiosztja a jutalmat. Ha a jutalom elbukik, a kör adatai akkor is megmaradnak. A jutalom `earnedFrom.sessionId`-je az első kör azonosítója.
+
+### Kert és záró rituálé (6. lépés)
+- `GardenScene` (`games/garden/garden.scene.ts`) nem `GameModule`: nincs eredménye, csak a `WorldService`-en át ír (`place`, `move`). Saját Pixi `Application`-t és `InputSurface`-t a `GardenPage` ad neki.
+- A zónák egymás mellett vannak (`garden.layout.ts`, tiszta függvények, tesztekkel); a zárt zónát köd takarja, nyíláskor eloszlik.
+- A kosárban az első lerakatlan jutalom ül; a gyerek maga húzza a helyére. Zárt, teli zóna vagy a kerten kívüli elengedés: a jutalom puhán visszaszáll a kosárba (nincs hibajelzés). 3 s tétlenség után mutató kéz.
+- Lerakás után: `place` hang, ugrálás, csillogás; az állat körbesétál, más elemek körül pillangó repül. Zónanyitáskor `reward` hang.
+- A már lerakott elem a saját zónáján belül áthelyezhető.
+
+## Képernyőidő és szülői felület (6. lépés)
+- **`SessionTimer`** (`domain/parent/session-timer.ts`): az alkalom előtérben töltött idejét méri (`Clock`). Háttérben a mérés áll; 30 percnél hosszabb háttér után új alkalom kezdődik. `progress(limitMin)` → 0..1.
+- **`ScreenTimeService`:** a timer + `visibilitychange`; a `progress` signal 5 másodpercenként frissül, nem képkockánként. A „Kezdjük!” indít új alkalmat, az otthon `ensureStarted()`-et hív.
+- **Lejárat:** futó kört nem szakít meg. Az otthon képernyőn lement nap, alvó róka és csak a kert csempe marad.
+- **Beállítások** (`SettingsService`): `soundEnabled` (azonnal a `SoundService.setEnabled`), `sessionLimitMin` (alapból 10). A korábbi `dailyLimitMin` kulcs átnevezve, mert a nap egy alkalmat mér, nem a napot.
+- **Szülői kapu** (`domain/parent/parent-gate.ts` + `ParentGate` komponens): 2 s nyomva tartás a fogaskeréken, utána egy összeadás (két egyjegyű szám, 10 fölötti összeg), begépelt válasszal.
+- **Szülői oldal:** mai játékidő (`SessionRepository.since`), gyerekenként egy dicsérő mondat (`praiseFor`, tiszta függvény: pontszám és negatív megfogalmazás nélkül), profilok (avatár, szín, korosztály; név nincs), hang és alkalom-hossz, mentés/visszatöltés, tartós tárolás állapota, SW-frissítés jelzése.
 
 ## Perzisztencia (Dexie)
 ```ts

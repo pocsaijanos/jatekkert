@@ -47,22 +47,23 @@
    - Export és import (`navigator.share`, validálás).
    - Ellenőrizve: 139 unit teszt (domain, Dexie fake-indexeddb-vel, szolgáltatások memóriás tárolóval). A prod buildben létrejön a `jatekkert-v1` adatbázis.
    - Rétegek: `domain/` (tiszta TS, portok), `data/` (Dexie-adapterek, tokenek), `services/` (Angular, signalok).
-   - Még nincs UI hozzá: a profilválasztó és a szülői felület (export, import) a 6. lépésben jön, a jutalom lerakása a világjelenettel.
-   - Nyitott (a 4–5. lépésben eldöntendő): a `GestureProgression` (a 2 éves mozdulat-progressziója) és a `ScreenTimeService` (lemenő nap) még nincs meg.
-4. **Szobor**
-   - Próbasorozat-generátor (tiszta függvény + tesztek).
-   - `StatueStateMachine` (fake clock tesztek), szabálycsere.
-   - Pixi-jelenet egyszerű vektoros vagy placeholder grafikával, visszajelző animációkkal.
-   - `StatueResult` mentése, adaptív szint.
-5. **Kukucs-Etetés**
-   - `CoopSession`, közös sáv, két `InputZone`.
-   - Húg oldala: bokor koppintásra, állat felbukkanása effekthanggal, átsétál a sávon.
-   - Báty oldala: a Szobor logikájának újrahasznosítása, reakcióidő a megérkezéstől.
-   - Két `SessionResult`, közös jutalom (`earnedBy: [húg, báty]`).
-6. **Világ és rituálé**
-   - `WorldScene`: zónák, elemek, drag-and-drop lerakás.
-   - Záró rituálé: az új elem lerakása, a figura körbesétál.
-   - Szülői felület (kapu mögött): profilok, napi idő, egymondatos dicséret, export.
+   - A UI (profilok, export/import, lerakás) a 6. lépésben készült el.
+4. **Szobor** – *kész (2026-12-20), az iPad-teszt hiányzik*
+   - Próbasorozat-generátor, `TrialRunner`, `StatueMachine` (fake clock tesztek), szabálycsere, figyelem-visszahívás 3 kihagyás után.
+   - Pixi-jelenet vektoros grafikával, visszajelző animációkkal; `StatueResult` mentése, adaptív szint (`nextLevelWith`).
+   - Eltérések: a `TrialRunner` csak a látható ablakban fogad koppintást (az előbukkanás alatti anticipáció, az eltűnés alatti nem számít). A kör végét a `MODULE_FINISHED` esemény és a `GameHost.finished` output jelzi.
+5. **Kukucs-Etetés** – *kész (2026-12-20), az iPad-teszt hiányzik*
+   - `PeekFeedCoop` (a tervezett általános `CoopSession` helyett konkrét objektum, lásd `architecture.md`), `GestureProgression`, két modul, `PeekPage`.
+   - Közös jutalom (`earnedBy: [húg, báty]`). A modulok rajza a saját zónájukra van vágva.
+6. **Világ, rituálé, otthon, szülői felület** – *kész (2026-12-20), az iPad-teszt hiányzik*
+   - `/otthon` csempékkel, `/kert` (`GardenScene`: húzásos lerakás, köd, ünneplés, áthelyezés), `/szulo` kapu mögött.
+   - Lemenő nap (`SessionTimer`, `ScreenTimeService`), búcsú-állapot; `SettingsService`; dicsérő mondat; export/import a felületen.
+   - Ellenőrizve: 191 unit teszt; Playwright a prod buildön `/jatekkert/` alatt: Kezdjük! → otthon, kapu (rövid nyomás nem nyit, rossz válasz új kérdést ad), két profil, csempék, Szobor és Kukucs indul (az állat átsétál), lerakás húzással a rétre (IndexedDB-ben ellenőrizve), haza; gyorsított órával a búcsú-állapot. Konzolhiba nem volt.
+
+### Következő lépések
+- **iPad-teszt** (az 1–6. lépés listái együtt): hang, két kéz egyszerre, Szobor-tempó a 4 évesnek, a bokor mérete és a söprés a 2 évesnek, húzás a kertben, háttérbe tétel és visszatérés, a nap tempója.
+- Hangolás a valódi játék alapján: `STATUE_LEVELS`, `LANE_MS`, `COOP_EXTRA_VISIBLE_MS`, `HINT_AFTER_MS`.
+- 2. fázis: Útvonal és Almaszüret (`design.md`); az Almaszüretnél érdemes a `PeekFeedCoop`-ból általános közös-játék absztrakciót kiemelni.
 
 ## Javasolt skillek a következő sessionhöz
 - `tdd` – az állapotgéphez, a generátorhoz és a domain-szolgáltatásokhoz.
