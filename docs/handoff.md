@@ -66,6 +66,12 @@
    - 2. fázisból előrehozva, a fejlesztő kérésére. Domain tesztekkel (geometria, követés, kör, nehézség), Pixi-jelenet, oldal, csempe.
    - Ellenőrizve: 222 unit teszt; Playwright a prod buildön: egy teljes kör egérhúzással (5 útvonal, egy szándékos lecsúszás), mentés (`meanDeviation`, `stops`, `traces`), utána a kert. Konzolhiba nem volt.
    - iPaden figyelni: a katica megfogása és húzása ujjal, a lecsúszás tűrése (`OFF_PATH_FACTOR` 1,5), az útszélességek és a formák nehézsége.
+   - **iPad-hiba (2026-12-21):** a katica a cikcakk csúcsán elakadt. Ok: a sarkot levágó ujj azonnal túllépte a tűrést (1,5 × félszélesség), a katica megállt, és újrafogás után ugyanott megint. A követési ablak (90 px előre) a csúcs után nem érte el a folytatást, a vég közelében pedig a 0,99-es haladás nem számított célba érésnek. Javítás: lekerekített csúcsok (Chaikin, 3 iteráció), 300 ms türelmi idő a lecsúszásnál (3 × félszélesség felett azonnali megállás), 160 px előre-ablak, 36 px-es célzóna. Szimulációval: 8 forma/szélesség × 12 sarokvágó ujjpálya mind célba ér, megállás nélkül.
+
+8. **Kert: WCAG AA kontraszt** – *kész (2026-12-21)*
+   - Visszajelzés: a lerakási zónák színei rosszak, a három doboz tartalma elmosódik. Mérve a régi párok 1,06–2,15:1 között voltak (a WCAG 1.4.11 nem-szöveges kontrasztja 3:1-et kér).
+   - Javítás: minden grafikus elem sötét körvonalat kap (`INK` #3d4a3a, a `art.ts`-ben `OUTLINE`/`ITEM_OUTLINE`), a zónák telítettebb kitöltést. Mért arányok: körvonal/ég 8,05, körvonal/rét 5,53, körvonal/tó 5,60, körvonal/domb 5,77, víz/tópart 3,21, zárt zóna/ég 3,77, felhő/zárt zóna 4,39, kosár/ég 3,16. A zárt zóna fehér köd helyett átlátszatlan szürkéskék, éles fehér felhőkkel.
+   - A körvonal az állatokon (Szobor, Kukucs) is megjelenik.
 
 ### Következő lépések
 - **iPad-teszt** (az 1–6. lépés listái együtt): hang, két kéz egyszerre, Szobor-tempó a 4 évesnek, a bokor mérete és a söprés a 2 évesnek, húzás a kertben, háttérbe tétel és visszatérés, a nap tempója.

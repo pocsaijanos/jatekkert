@@ -6,6 +6,12 @@ import { Container, Graphics, Text } from 'pixi.js';
  */
 
 export const INK = 0x3d4a3a;
+/**
+ * Sziluett-kontúr (WCAG 1.4.11: grafikus elem ≥ 3:1 a háttérhez). Az INK minden használt háttéren
+ * (ég, rét, tópart, domb, Szobor-rét) 5:1 fölött van, így a világos figurák sem olvadnak bele.
+ */
+const OUTLINE = { width: 5, color: INK } as const;
+const ITEM_OUTLINE = { width: 3, color: INK } as const;
 export type AnimalKind = 'bunny' | 'bear' | 'hedgehog';
 
 export interface AnimalFigure {
@@ -47,10 +53,20 @@ export function createAnimal(kind: AnimalKind): AnimalFigure {
 
   let draw: (awake: boolean) => void;
   if (kind === 'bunny') {
-    base.ellipse(-18, -178, 12, 38).fill(0xe9e4e0).ellipse(-18, -178, 6, 28).fill(0xf2b8c6);
-    base.ellipse(18, -178, 12, 38).fill(0xe9e4e0).ellipse(18, -178, 6, 28).fill(0xf2b8c6);
-    base.ellipse(0, -55, 46, 55).fill(0xe9e4e0);
-    base.circle(0, -122, 40).fill(0xf3efec);
+    base
+      .ellipse(-18, -178, 12, 38)
+      .fill(0xe9e4e0)
+      .stroke(OUTLINE)
+      .ellipse(-18, -178, 6, 28)
+      .fill(0xf2b8c6);
+    base
+      .ellipse(18, -178, 12, 38)
+      .fill(0xe9e4e0)
+      .stroke(OUTLINE)
+      .ellipse(18, -178, 6, 28)
+      .fill(0xf2b8c6);
+    base.ellipse(0, -55, 46, 55).fill(0xe9e4e0).stroke(OUTLINE);
+    base.circle(0, -122, 40).fill(0xf3efec).stroke(OUTLINE);
     base.circle(0, -108, 6).fill(0xf2b8c6);
     draw = (awake) => {
       face.clear();
@@ -58,10 +74,11 @@ export function createAnimal(kind: AnimalKind): AnimalFigure {
       mouth(face, -96, awake);
     };
   } else if (kind === 'bear') {
-    base.circle(-32, -152, 15).fill(0x8c5a3c).circle(32, -152, 15).fill(0x8c5a3c);
+    base.circle(-32, -152, 15).fill(0x8c5a3c).stroke(OUTLINE);
+    base.circle(32, -152, 15).fill(0x8c5a3c).stroke(OUTLINE);
     base.circle(-32, -152, 7).fill(0xd9a67e).circle(32, -152, 7).fill(0xd9a67e);
-    base.ellipse(0, -55, 55, 57).fill(0xa9744f);
-    base.circle(0, -118, 44).fill(0xb98259);
+    base.ellipse(0, -55, 55, 57).fill(0xa9744f).stroke(OUTLINE);
+    base.circle(0, -118, 44).fill(0xb98259).stroke(OUTLINE);
     base.ellipse(0, -102, 20, 15).fill(0xe8c9a5);
     base.ellipse(0, -110, 7, 5).fill(INK);
     draw = (awake) => {
@@ -76,9 +93,9 @@ export function createAnimal(kind: AnimalKind): AnimalFigure {
       const r = i % 2 ? 78 : 62;
       spikes.push(Math.cos(a) * r, -50 + Math.sin(a) * r);
     }
-    base.poly(spikes).fill(0x6b5644);
+    base.poly(spikes).fill(0x6b5644).stroke(OUTLINE);
     base.ellipse(0, -45, 60, 45).fill(0x6b5644);
-    base.ellipse(38, -50, 34, 28).fill(0xd8c2a8);
+    base.ellipse(38, -50, 34, 28).fill(0xd8c2a8).stroke(OUTLINE);
     base.circle(70, -52, 6).fill(INK);
     draw = (awake) => {
       face.clear();
@@ -172,13 +189,17 @@ export function createWorldItem(kind: string, variant: string): Container {
         { tulip: 0xe8768f, daisy: 0xffffff, poppy: 0xe2574c, bell: 0x9c8fe0, sunflower: 0xf6c94a }[
           variant
         ] ?? 0xf2b8c6;
-      g.rect(-3, -50, 6, 50).fill(0x6f9a5d);
-      g.ellipse(-12, -22, 10, 5).fill(0x7fa56b);
+      g.rect(-3, -50, 6, 50).fill(0x4f7a3f).stroke(ITEM_OUTLINE);
+      g.ellipse(-12, -22, 10, 5).fill(0x5f8f4b).stroke(ITEM_OUTLINE);
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        g.circle(Math.cos(a) * 13, -62 + Math.sin(a) * 13, 10).fill(color);
+        g.circle(Math.cos(a) * 13, -62 + Math.sin(a) * 13, 10)
+          .fill(color)
+          .stroke(ITEM_OUTLINE);
       }
-      g.circle(0, -62, 8).fill(variant === 'daisy' ? 0xf6d77a : 0x8a5a2b);
+      g.circle(0, -62, 8)
+        .fill(variant === 'daisy' ? 0xf6d77a : 0x8a5a2b)
+        .stroke(ITEM_OUTLINE);
       break;
     }
     case 'animal': {
@@ -188,31 +209,43 @@ export function createWorldItem(kind: string, variant: string): Container {
       fig.root.scale.set(0.42);
       if (variant === 'duck' || variant === 'squirrel') {
         const color = variant === 'duck' ? 0xf6d77a : 0xc9733d;
-        g.ellipse(0, -28, 30, 26).fill(color).circle(18, -60, 18).fill(color);
+        g.ellipse(0, -28, 30, 26).fill(color).stroke(ITEM_OUTLINE);
+        g.circle(18, -60, 18).fill(color).stroke(ITEM_OUTLINE);
         g.circle(24, -64, 3).fill(INK);
-        if (variant === 'duck') g.poly([34, -60, 50, -56, 34, -52]).fill(0xf29a4a);
-        else g.ellipse(-30, -55, 14, 30).fill(color);
+        if (variant === 'duck')
+          g.poly([34, -60, 50, -56, 34, -52]).fill(0xf29a4a).stroke(ITEM_OUTLINE);
+        else g.ellipse(-30, -55, 14, 30).fill(color).stroke(ITEM_OUTLINE);
       } else c.addChild(fig.root);
       break;
     }
     case 'tree': {
       const fruit = { apple: 0xe2574c, pear: 0xc9d65a, cherry: 0xb0283c }[variant] ?? 0xe2574c;
-      g.rect(-7, -50, 14, 50).fill(0x8c5a3c);
-      g.circle(0, -80, 40).fill(0x6f9a5d);
-      [-18, 14, 0].forEach((x, i) => g.circle(x, -80 + (i - 1) * 14, 7).fill(fruit));
+      g.rect(-7, -50, 14, 50).fill(0x8c5a3c).stroke(ITEM_OUTLINE);
+      g.circle(0, -80, 40).fill(0x5f8f4b).stroke(ITEM_OUTLINE);
+      [-18, 14, 0].forEach((x, i) =>
+        g
+          .circle(x, -80 + (i - 1) * 14, 7)
+          .fill(fruit)
+          .stroke(ITEM_OUTLINE),
+      );
       break;
     }
     case 'path':
       for (let i = 0; i < 4; i++)
-        g.ellipse(-36 + i * 24, -8, 11, 7).fill(variant === 'planks' ? 0xb98259 : 0xc9c2b8);
+        g.ellipse(-36 + i * 24, -8, 11, 7)
+          .fill(variant === 'planks' ? 0xb98259 : 0xc9c2b8)
+          .stroke(ITEM_OUTLINE);
       break;
     case 'house':
-      g.rect(-34, -50, 68, 50).fill(variant === 'treehouse' ? 0xb98259 : 0xf3e3c3);
-      g.poly([-42, -50, 0, -86, 42, -50]).fill(0xc0574c);
+      g.rect(-34, -50, 68, 50)
+        .fill(variant === 'treehouse' ? 0xb98259 : 0xf3e3c3)
+        .stroke(ITEM_OUTLINE);
+      g.poly([-42, -50, 0, -86, 42, -50]).fill(0xc0574c).stroke(ITEM_OUTLINE);
       g.roundRect(-10, -30, 20, 30, 6).fill(0x8c5a3c);
       break;
     case 'bridge':
-      g.moveTo(-45, 0).quadraticCurveTo(0, -40, 45, 0).stroke({ width: 12, color: 0xb98259 });
+      g.moveTo(-45, 0).quadraticCurveTo(0, -40, 45, 0).stroke({ width: 16, color: INK });
+      g.moveTo(-45, 0).quadraticCurveTo(0, -40, 45, 0).stroke({ width: 10, color: 0xb98259 });
       break;
   }
   return c;

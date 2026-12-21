@@ -126,6 +126,8 @@ A húg nyomva tartja a kaput (egy nagy gomb), a báty közben átvezeti a katic�
 - **Szülői felület:** pontszám helyett egy mondat, amivel dicsérni lehet.
 - **Tilos:** streak, véletlen jutalom, időnyomás, ranglista, „még egy kör” csábítás.
 
+- **Kontraszt (WCAG 2.1 AA, 1.4.11):** minden figura és világelem sötét körvonalat kap (`INK` #3d4a3a), legalább 3:1 a háttérhez; a zónák a háttértől és egymástól is elválnak. Halvány, áttetsző fedés („köd”) helyett átlátszatlan, de barátságos szín.
+
 ## Profilok
 - `ageBand: 'toddler' | 'preschool'` határozza meg, melyik szerepet és melyik játékokat kapja a gyerek.
 - Avatar- és színválasztás képpel és effekthanggal, alapértelmezett „lányos/fiús” szín nélkül.

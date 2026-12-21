@@ -41,7 +41,17 @@ interface Drag {
   dy: number;
 }
 
-const ZONE_COLORS: Record<ZoneId, number> = { meadow: 0xc7dba9, pond: 0xb5d6c8, hill: 0xd6cfa3 };
+/**
+ * Színek (WCAG 2.1 AA, 1.4.11 nem szöveges kontraszt ≥ 3:1, mérve):
+ * - a zónák határa INK kontúr: égen 8,1:1, réten 5,5:1, tóparton 5,6:1, dombon 5,8:1;
+ * - a tárgyak és állatok sziluettje INK kontúr (lásd art.ts), ugyanezekkel az arányokkal;
+ * - víz a tóparton 3,2:1; zárt zóna kitöltése az égen 3,8:1, rajta a fehér felhők 4,4:1;
+ * - kosár az égen 3,2:1, kontúrja 8,5:1.
+ */
+const SKY = 0xe6eff5;
+const INK = 0x3d4a3a;
+const ZONE_COLORS: Record<ZoneId, number> = { meadow: 0xa9d38a, pond: 0x9fd0dc, hill: 0xe2c983 };
+const LOCKED = 0x6b7a8c;
 const HIT_R = 60;
 const HINT_AFTER_MS = 3000;
 
@@ -98,19 +108,23 @@ export class GardenScene {
     this.width = width;
     this.height = height;
     this.rects = zoneRects(width, height);
-    this.sky.clear().rect(0, 0, width, height).fill(0xe3eef7);
+    this.sky.clear().rect(0, 0, width, height).fill(SKY);
     this.ground.clear();
     for (const id of ZONE_ORDER) {
       const r = this.rects[id];
-      this.ground.roundRect(r.x, r.y, r.width, r.height, 28).fill(ZONE_COLORS[id]);
+      this.ground
+        .roundRect(r.x, r.y, r.width, r.height, 28)
+        .fill(ZONE_COLORS[id])
+        .stroke({ width: 4, color: INK });
       if (id === 'pond')
         this.ground
           .ellipse(r.x + r.width * 0.5, r.y + r.height * 0.3, r.width * 0.3, r.height * 0.12)
-          .fill(0x9cc3e6);
+          .fill(0x24719a);
       if (id === 'hill')
         this.ground
           .ellipse(r.x + r.width * 0.5, r.y + r.height * 0.22, r.width * 0.4, r.height * 0.14)
-          .fill(0xc9c08f);
+          .fill(0xd2b064)
+          .stroke({ width: 3, color: INK });
     }
     this.basket.position.set(width / 2, height * 0.94);
     this.drawBasket();
@@ -338,9 +352,12 @@ export class GardenScene {
     if (!this.basketFill.parent) this.basket.addChildAt(this.basketFill, 0);
     const g = this.basketFill.clear();
     // Több várakozó jutalomnál kis bimbók a kosár peremén (szám helyett).
-    for (let i = 1; i < Math.min(count, 5); i++) g.circle(-50 + i * 20, -40, 9).fill(0xf2b8c6);
-    g.roundRect(-70, -40, 140, 50, 18).fill(0xc99a64).stroke({ width: 3, color: 0x8c5a3c });
-    g.moveTo(-55, -40).quadraticCurveTo(0, -110, 55, -40).stroke({ width: 6, color: 0x8c5a3c });
+    for (let i = 1; i < Math.min(count, 5); i++)
+      g.circle(-50 + i * 20, -40, 9)
+        .fill(0xe8768f)
+        .stroke({ width: 2.5, color: INK });
+    g.roundRect(-70, -40, 140, 50, 18).fill(0xb07a3e).stroke({ width: 4, color: 0x5e3b1f });
+    g.moveTo(-55, -40).quadraticCurveTo(0, -110, 55, -40).stroke({ width: 6, color: 0x5e3b1f });
   }
 
   private drawFog(): void {
@@ -355,14 +372,16 @@ export class GardenScene {
       const r = this.rects[id];
       const g = new Graphics()
         .roundRect(r.x, r.y, r.width, r.height, 28)
-        .fill({ color: 0xffffff, alpha: 0.8 });
+        .fill(LOCKED)
+        .stroke({ width: 4, color: INK });
+      // Zárt zóna: átlátszatlan, éles felhők (nem áttetsző köd, ami elmosódottnak hat).
       for (let i = 0; i < 3; i++) {
         const cx = r.x + r.width * (0.25 + i * 0.25);
         const cy = r.y + r.height * (0.35 + (i % 2) * 0.25);
         g.circle(cx, cy, 34)
           .circle(cx + 30, cy + 6, 26)
           .circle(cx - 30, cy + 8, 24)
-          .fill(0xf4f6f8);
+          .fill(0xffffff);
       }
       f.addChild(g);
     }
