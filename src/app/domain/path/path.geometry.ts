@@ -49,15 +49,16 @@ function rawShape(shape: PathShape, b: Box): Point[] {
         break;
       }
       case 'circle': {
-        // Majdnem teljes kör (0,9 fordulat), balról indul, óramutatóval egyezően.
-        const a = Math.PI + t * Math.PI * 2 * 0.9;
+        // 0,8 fordulat, balról indul, óramutatóval egyezően: a ház nem kerül a katica mellé.
+        const a = Math.PI + t * Math.PI * 2 * 0.8;
         pts.push({ x: cx + Math.cos(a) * r * 0.85, y: cy + Math.sin(a) * r * 0.85 });
         break;
       }
       case 'spiral': {
-        // Kívülről befelé, 1,3 fordulat; a menetek távolsága nagyobb az útszélességnél.
-        const a = Math.PI + t * Math.PI * 2 * 1.3;
-        const rr = r * (0.95 - 0.6 * t);
+        // Kívülről befelé, 1,25 fordulat; a menetek távolsága nagyobb az útszélességnél,
+        // és a belső vég elég tág a háznak.
+        const a = Math.PI + t * Math.PI * 2 * 1.25;
+        const rr = r * (0.95 - 0.52 * t);
         pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
         break;
       }
@@ -66,8 +67,9 @@ function rawShape(shape: PathShape, b: Box): Point[] {
         const d = 2.2;
         const u = -Math.PI + t * Math.PI * 2;
         pts.push({
-          x: cx + (u - d * Math.sin(u)) * (b.width / (Math.PI * 2)),
-          y: cy + 0.1 * b.height - Math.cos(u) * ((b.height * 0.42) / d),
+          // A vízszintes kiterjedés korlátozva, hogy a hurok ne legyen lapos széles képernyőn.
+          x: cx + (u - d * Math.sin(u)) * (Math.min(b.width, b.height * 1.5) / (Math.PI * 2)),
+          y: cy - Math.cos(u) * ((b.height * 0.5) / d),
         });
         break;
       }

@@ -38,6 +38,11 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/pages/statue-page').then((m) => m.StatuePage),
   },
   {
+    path: 'jatek/utvonal/:playerId',
+    canActivate: [standaloneGuard, startedGuard],
+    loadComponent: () => import('./shell/pages/path-page').then((m) => m.PathPage),
+  },
+  {
     path: 'jatek/kukucs',
     canActivate: [standaloneGuard, startedGuard],
     loadComponent: () => import('./shell/pages/peek-page').then((m) => m.PeekPage),

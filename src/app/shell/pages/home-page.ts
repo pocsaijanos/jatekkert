@@ -10,7 +10,7 @@ import { ParentGate } from '../ui/parent-gate';
 import { Sun } from '../ui/sun';
 
 /**
- * Otthon: nagy, szöveg nélküli csempék. Szobor csempe minden óvodás profilhoz, közös csempe
+ * Otthon: nagy, szöveg nélküli csempék. Szobor és Útvonal csempe minden óvodás profilhoz, közös csempe
  * (ha van húg és báty), kert csempe. Ha lement a nap, csak a kert és a búcsú marad: a kör, ami
  * épp fut, nem szakad félbe, de újat nem lehet kezdeni.
  */
@@ -77,6 +77,62 @@ import { Sun } from '../ui/sun';
               </svg>
             </button>
           }
+          @for (p of preschool(); track p.id) {
+            <button
+              type="button"
+              class="tile path"
+              [style.background]="p.color"
+              aria-label="Útvonal"
+              (click)="play('/jatek/utvonal/' + p.id)"
+            >
+              <span class="who"><app-avatar [avatar]="p.avatar" [color]="p.color" /></span>
+              <svg viewBox="0 0 160 140" aria-hidden="true">
+                <path
+                  d="M18 110 C 50 40, 90 130, 128 64"
+                  fill="none"
+                  stroke="#e3cfa5"
+                  stroke-width="22"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M18 110 C 50 40, 90 130, 128 64"
+                  fill="none"
+                  stroke="#f6eedb"
+                  stroke-width="5"
+                  stroke-dasharray="2 12"
+                  stroke-linecap="round"
+                />
+                <rect
+                  x="112"
+                  y="40"
+                  width="36"
+                  height="26"
+                  rx="4"
+                  fill="#f3e3c3"
+                  stroke="#3d4a3a"
+                  stroke-width="3"
+                />
+                <path
+                  d="M106 42 L130 20 L154 42 Z"
+                  fill="#c0574c"
+                  stroke="#3d4a3a"
+                  stroke-width="3"
+                />
+                <ellipse
+                  cx="32"
+                  cy="98"
+                  rx="17"
+                  ry="14"
+                  fill="#e2574c"
+                  stroke="#3d4a3a"
+                  stroke-width="3"
+                />
+                <circle cx="44" cy="88" r="7" fill="#3d4a3a" />
+                <circle cx="27" cy="93" r="3" fill="#3d4a3a" />
+                <circle cx="33" cy="104" r="3" fill="#3d4a3a" />
+              </svg>
+            </button>
+          }
           @if (profiles.coopReady()) {
             <button
               type="button"
@@ -125,8 +181,8 @@ import { Sun } from '../ui/sun';
   `,
   styles: `
     :host {
-      /* A csempe mérete a képernyőhöz igazodik (fekvő és álló iPad, mini is), de 130 pt alá nem megy. */
-      --tile: clamp(130px, min(27vw, 32vh), 240px);
+      /* A csempe mérete a képernyőhöz igazodik (fekvő és álló iPad, mini is), de 120 pt alá nem megy. */
+      --tile: clamp(120px, min(20vw, 30vh), 230px);
       display: flex;
       flex-direction: column;
       height: 100dvh;

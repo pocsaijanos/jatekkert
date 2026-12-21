@@ -146,6 +146,16 @@ describe('PathTracer', () => {
     expect(t.done).toBe(true);
   });
 
+  it('átméretezéskor arányosan a helyén marad, a mérések megmaradnak', () => {
+    const { t, pts } = tracer();
+    t.down(1, pts[0]!);
+    drag(t, pts, 0, Math.floor(pts.length / 2));
+    const p = t.progress;
+    t.reshape(pathPoints('line', { x: 0, y: 0, width: 400, height: 300 }));
+    expect(t.progress).toBeCloseTo(p, 1);
+    expect(t.dragging).toBe(false);
+  });
+
   it('a visszafordulásokat számolja, a remegést nem', () => {
     const { t, pts } = tracer();
     t.down(1, pts[0]!);

@@ -101,6 +101,9 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 - Ha az ujj lecsúszik az útról, a katica megáll, és onnan lehet folytatni.
 - Egy kör 5 útvonal. Az út egyre keskenyebb, a formák sorrendje: egyenes → hullám → cikcakk → kör → spirál → hurok, horog.
 - **Mérés:** eltérés a középvonaltól, megállások száma, idő, irány.
+- **Megvalósítva (2026-12-21):** a katicát a közelében leérintve lehet megfogni, utána az ujjat követi a középvonalon. Ha az ujj a fél útszélesség 1,5-szeresénél messzebb kerül, a katica megáll (hibajelzés nélkül, csak megtorpan), és újra meg kell fogni; a megtett út megmarad. Felül 5 levél mutatja a haladást (szám nélkül). Hazaérkezéskor `arrive` hang, a katica besétál a házba.
+- **Szintek** (`PATH_LEVELS`, hangolandók): 1: egyenes/hullám, 130 pt · 2: + cikcakk, 115 pt · 3: + kör, 100 pt · 4: + spirál, 90 pt · 5: kör, spirál, hurok, horog, 80 pt.
+- **Adaptív nehézség:** feljebb két egymást követő jó kör után (átlagos eltérés ≤ 0,5 és ≤ 3 megállás), lejjebb egy gyenge kör után (eltérés > 0,9 vagy ≥ 10 megállás); kezdés az utoljára elért szint alatt eggyel.
 
 ## 4. Almaszüret (közös, 2. fázis)
 **Húg:** koppint a fára (később söpréssel rázza), és lehullik egy gyümölcs.

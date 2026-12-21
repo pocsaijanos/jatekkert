@@ -147,6 +147,13 @@ Trials: ISI → Emerging(200ms) → Visible → Hiding(200ms) → next | Outro
 - A próbasorozat generálása tiszta függvény: `(level, rng) → Stimulus[]`. Unit-tesztelhető az arányokra, a no-go korlátra és az első 3 go-ra.
 - Az állapotgép a `Clock`-ot és az `Rng`-t a `GameContext`-ből kapja, így determinisztikusan tesztelhető.
 
+## Útvonal (katicavezetés)
+- `domain/path/path.geometry.ts`: `pathPoints(shape, box)` egyenletesen mintavételezett középvonalat ad (tiszta függvény, a képernyő méretéből). `nearestInWindow` csak a katica körüli ablakban keres, így a spirál és a hurok másik menetére nem lehet átugrani.
+- `PathTracer`: egy útvonal (megfogás, követés, megállás, hazaérés, mérés: eltérés, megállások, fordulások, idő). `reshape()` elforgatás után arányosan áthelyezi a katicát.
+- `PathRound`: 5 útvonal sorrendje, bemutató, hazaérkezés-szünet, kifutó, súgás 6 s tétlenség után. `PathResult` = `SessionResult` + `PathMetrics` + útvonalankénti `traces`.
+- `PathDifficulty` a `DifficultyService`-ben; jutalom: ösvény-elem a kertbe (`REWARD_RULES`).
+- Pixi: `games/path/` (`PathScene`, `PathGame`, `path.layout.ts`). Útvonal: `/jatek/utvonal/:playerId`, csempe az otthon képernyőn minden óvodás profilhoz.
+
 ## Kooperatív játék
 A tervezett általános `CoopSession` helyett (egyelőre) egy konkrét, tiszta domain-objektum van: a `PeekFeedCoop` (`domain/peek/peek-feed.coop.ts`). Két `GameModule` osztozik rajta, az oldal (`PeekPage`) hozza létre és adja át mindkettőnek. Általánosítani az Almaszüretnél érdemes, amikor lesz második közös játék.
 

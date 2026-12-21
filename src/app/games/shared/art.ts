@@ -217,3 +217,64 @@ export function createWorldItem(kind: string, variant: string): Container {
   }
   return c;
 }
+
+export interface LadybugFigure {
+  readonly root: Container;
+  /** Lábak mozgatása (sétál-e). */
+  walk(now: number, moving: boolean): void;
+}
+
+/**
+ * Katica felülnézetből, a feje +x irányba néz (a forgatás a haladási irány). Kb. 84 px hosszú:
+ * a 4 évesnek is kényelmes célpont.
+ */
+export function createLadybug(): LadybugFigure {
+  const root = new Container();
+  const legs = new Graphics();
+  const body = new Graphics();
+  root.addChild(legs, body);
+  body.ellipse(0, 0, 36, 30).fill(0xe2574c).stroke({ width: 3, color: INK });
+  body.moveTo(-34, 0).lineTo(30, 0).stroke({ width: 3, color: INK });
+  for (const [x, y, r] of [
+    [-14, -14, 7],
+    [-14, 14, 7],
+    [8, -17, 6],
+    [8, 17, 6],
+    [-26, 0, 5],
+  ] as const)
+    body.circle(x, y, r).fill(INK);
+  body.circle(36, 0, 15).fill(INK);
+  body.circle(42, -6, 4).fill(0xffffff).circle(42, 6, 4).fill(0xffffff);
+  body.circle(43, -6, 2).fill(INK).circle(43, 6, 2).fill(INK);
+  const drawLegs = (phase: number) => {
+    legs.clear();
+    for (const x of [-16, 2, 20]) {
+      const k = Math.sin(phase + x) * 5;
+      legs
+        .moveTo(x, -24)
+        .lineTo(x + k, -40)
+        .stroke({ width: 4, color: INK, cap: 'round' });
+      legs
+        .moveTo(x, 24)
+        .lineTo(x - k, 40)
+        .stroke({ width: 4, color: INK, cap: 'round' });
+    }
+  };
+  drawLegs(0);
+  return {
+    root,
+    walk: (now, moving) => drawLegs(moving ? now / 60 : 0),
+  };
+}
+
+/** A katica háza (az útvonal vége): kis piros tetős ház, a talppontja a (0, 0). */
+export function createLadybugHome(): Container {
+  const c = new Container();
+  const g = new Graphics();
+  c.addChild(g);
+  g.roundRect(-46, -62, 92, 62, 8).fill(0xf3e3c3).stroke({ width: 3, color: INK });
+  g.poly([-58, -60, 0, -108, 58, -60]).fill(0xc0574c).stroke({ width: 3, color: INK });
+  g.roundRect(-16, -42, 32, 42, 14).fill(0x8c5a3c);
+  g.circle(30, -86, 6).fill(0xffffff);
+  return c;
+}

@@ -32,11 +32,11 @@ export class PathTracer {
   private dir: 1 | -1 | 0 = 0;
   private extreme = 0;
   private readonly window: number;
-  private readonly lastIndex: number;
+  private lastIndex: number;
 
   constructor(
     private readonly shape: PathShape,
-    private readonly points: readonly Point[],
+    private points: readonly Point[],
     private readonly clock: Clock,
     private readonly halfWidth: number,
     private readonly grabRadius: number,
@@ -109,6 +109,19 @@ export class PathTracer {
       this.pointerId = null;
       this.listener.arrived?.(this.trace());
     }
+  }
+
+  /**
+   * Átméretezés (pl. elforgatás) után új középvonal: a katica az arányosan megfelelő helyre kerül,
+   * a mérések megmaradnak, a katicát újra meg kell fogni.
+   */
+  reshape(points: readonly Point[]): void {
+    if (points.length < 2) return;
+    const progress = this.progress;
+    this.points = points;
+    this.lastIndex = points.length - 1;
+    this.idx = this.finished ? this.lastIndex : Math.round(progress * this.lastIndex);
+    this.pointerId = null;
   }
 
   /** Felemelt ujj: a katica megáll (ez nem számít lecsúszásnak). */

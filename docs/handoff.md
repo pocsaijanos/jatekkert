@@ -62,10 +62,15 @@
 
 - **iPad-hiba (2026-12-20):** kezdőképernyőről indítva is a „Tedd a kezdőképernyőre” oldal jött. Valószínű ok: az ikon az útmutató oldalon állva lett hozzáadva, és az iOS ezt az URL-t indítja. Javítás: `installGuideGuard`. Ez nem volt elég: a hibakereső sor szerint `mód: browser`, `navigator.standalone: true`, útvonal `/jatekkert/telepites`, vagyis a guard indításkor még nem látta a standalone jelzést. Második javítás: az útmutató a megjelenés után (rögtön, 300 ms és 1,5 s múlva, valamint `pageshow`-ra) újra ellenőriz, és a kezdőre visz. A hibakereső sor az indításkori eredményt is kiírja (`indításkor:`).
 
+7. **Útvonal (katicavezetés)** – *kész (2026-12-21), az iPad-teszt hiányzik*
+   - 2. fázisból előrehozva, a fejlesztő kérésére. Domain tesztekkel (geometria, követés, kör, nehézség), Pixi-jelenet, oldal, csempe.
+   - Ellenőrizve: 222 unit teszt; Playwright a prod buildön: egy teljes kör egérhúzással (5 útvonal, egy szándékos lecsúszás), mentés (`meanDeviation`, `stops`, `traces`), utána a kert. Konzolhiba nem volt.
+   - iPaden figyelni: a katica megfogása és húzása ujjal, a lecsúszás tűrése (`OFF_PATH_FACTOR` 1,5), az útszélességek és a formák nehézsége.
+
 ### Következő lépések
 - **iPad-teszt** (az 1–6. lépés listái együtt): hang, két kéz egyszerre, Szobor-tempó a 4 évesnek, a bokor mérete és a söprés a 2 évesnek, húzás a kertben, háttérbe tétel és visszatérés, a nap tempója.
 - Hangolás a valódi játék alapján: `STATUE_LEVELS`, `LANE_MS`, `COOP_EXTRA_VISIBLE_MS`, `HINT_AFTER_MS`.
-- 2. fázis: Útvonal és Almaszüret (`design.md`); az Almaszüretnél érdemes a `PeekFeedCoop`-ból általános közös-játék absztrakciót kiemelni.
+- 2. fázis: Almaszüret (`design.md`); itt érdemes a `PeekFeedCoop`-ból általános közös-játék absztrakciót kiemelni. Utána a Kapunyitó (a katicavezetésre épül).
 
 ## Javasolt skillek a következő sessionhöz
 - `tdd` – az állapotgéphez, a generátorhoz és a domain-szolgáltatásokhoz.
