@@ -25,6 +25,7 @@ export function pathPoints(shape: PathShape, box: Box, step = PATH_STEP_PX): Poi
 }
 
 function rawShape(shape: PathShape, b: Box): Point[] {
+  if (shape === 'zigzag') return zigzag(b);
   const n = 240;
   const pts: Point[] = [];
   const cx = b.x + b.width / 2;
@@ -39,15 +40,6 @@ function rawShape(shape: PathShape, b: Box): Point[] {
       case 'wave':
         pts.push({ x: b.x + t * b.width, y: cy - Math.sin(t * Math.PI * 3) * b.height * 0.3 });
         break;
-      case 'zigzag': {
-        // 4 szakasz: fel–le–fel–le, éles sarkokkal.
-        const seg = t * 4;
-        const k = Math.floor(Math.min(seg, 3.9999));
-        const f = seg - k;
-        const from = k % 2 === 0 ? 1 : -1;
-        pts.push({ x: b.x + t * b.width, y: cy + (from - 2 * from * f) * b.height * 0.32 });
-        break;
-      }
       case 'circle': {
         // 0,8 fordulat, balról indul, óramutatóval egyezően: a ház nem kerül a katica mellé.
         const a = Math.PI + t * Math.PI * 2 * 0.8;
@@ -90,6 +82,34 @@ function rawShape(shape: PathShape, b: Box): Point[] {
     }
   }
   return pts;
+}
+
+/**
+ * Cikcakk: 4 szakasz fel–le, lekerekített csúcsokkal. Éles csúcsnál a kanyart levágó ujj túl messze
+ * kerülne a középvonaltól; a kerekítés a látható utat is a természetes mozdulathoz igazítja.
+ */
+function zigzag(b: Box): Point[] {
+  const cy = b.y + b.height / 2;
+  const amp = b.height * 0.32;
+  let pts: Point[] = [0, 1, 2, 3, 4].map((k) => ({
+    x: b.x + (k / 4) * b.width,
+    y: cy + (k % 2 === 0 ? amp : -amp),
+  }));
+  for (let it = 0; it < 3; it++) pts = chaikin(pts);
+  return pts;
+}
+
+/** Chaikin-sarokvágás: a végpontok megmaradnak, a belső csúcsok lekerekednek. */
+function chaikin(pts: readonly Point[]): Point[] {
+  const out: Point[] = [pts[0]!];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const c = pts[i + 1]!;
+    if (i > 0) out.push({ x: a.x * 0.75 + c.x * 0.25, y: a.y * 0.75 + c.y * 0.25 });
+    if (i < pts.length - 2) out.push({ x: a.x * 0.25 + c.x * 0.75, y: a.y * 0.25 + c.y * 0.75 });
+  }
+  out.push(pts[pts.length - 1]!);
+  return out;
 }
 
 /** Egyenletes ívhossz szerinti mintavételezés. */

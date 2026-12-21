@@ -2,10 +2,20 @@ import type { Clock } from '../../core/clock';
 import { PATH_STEP_PX, Point, nearestInWindow } from './path.geometry';
 import { PathShape, PathTrace } from './path.types';
 
-/** Ennyit léphet előre vagy hátra a katica egy mozdulat-eseménynél (px): ez az ablak a középvonalon. */
-const WINDOW_PX = 90;
-/** Az út szélén túl ennyi türelem jár (a fél szélesség szorzója), mielőtt a katica megáll. */
+/**
+ * Ennyit léphet a katica egy mozdulat-eseménynél a középvonalon (px). Előre tágabb, mert a kanyart
+ * levágó ujj a következő szakaszon ívhosszban messzebb bukkan fel; hátra szűkebb.
+ */
+const WINDOW_FORWARD_PX = 160;
+const WINDOW_BACK_PX = 90;
+/** Az út szélén túl ennyi türelem jár (a fél szélesség szorzója): eddig követ, ezen túl vár. */
 export const OFF_PATH_FACTOR = 1.5;
+/** Ennél messzebb (a fél szélesség szorzója) azonnal megáll: az ujj nyilvánvalóan elment. */
+export const FAR_OFF_FACTOR = 3;
+/** Rövid kitérő (pl. kanyarlevágás) türelmi ideje: eddig a katica csak vár, nem áll meg. */
+export const OFF_GRACE_MS = 300;
+/** A ház ennyire közel (px) már hazaérésnek számít: a gyereknek nem kell a pont végéig húznia. */
+const ARRIVE_PX = 36;
 /** Visszafordulásnak ennyi hátralépés számít (pontban): a remegés nem fordulás. */
 const REVERSAL_MIN_STEPS = 4;
 
@@ -31,7 +41,10 @@ export class PathTracer {
   private deviations: number[] = [];
   private dir: 1 | -1 | 0 = 0;
   private extreme = 0;
-  private readonly window: number;
+  private readonly forward: number;
+  private readonly back: number;
+  private readonly arriveSteps: number;
+  private offSince: number | null = null;
   private lastIndex: number;
 
   constructor(
@@ -44,7 +57,9 @@ export class PathTracer {
     step = PATH_STEP_PX,
   ) {
     if (points.length < 2) throw new Error('PathTracer: legalább két pont kell');
-    this.window = Math.ceil(WINDOW_PX / step);
+    this.forward = Math.ceil(WINDOW_FORWARD_PX / step);
+    this.back = Math.ceil(WINDOW_BACK_PX / step);
+    this.arriveSteps = Math.ceil(ARRIVE_PX / step);
     this.lastIndex = points.length - 1;
   }
 
@@ -82,6 +97,7 @@ export class PathTracer {
     const pos = this.position;
     if (Math.hypot(p.x - pos.x, p.y - pos.y) > this.grabRadius) return false;
     this.pointerId = pointerId;
+    this.offSince = null;
     this.startedAt ??= this.clock.now();
     return true;
   }
@@ -91,19 +107,26 @@ export class PathTracer {
     const { index, dist } = nearestInWindow(
       this.points,
       p,
-      this.idx - this.window,
-      this.idx + this.window,
+      this.idx - this.back,
+      this.idx + this.forward,
     );
     if (dist > this.halfWidth * OFF_PATH_FACTOR) {
-      this.pointerId = null;
-      this.stopCount++;
-      this.listener.stopped?.();
+      // Rövid kitérőnél a katica vár; tartós vagy nagyon messzi lecsúszásnál megáll.
+      const now = this.clock.now();
+      this.offSince ??= now;
+      if (dist > this.halfWidth * FAR_OFF_FACTOR || now - this.offSince >= OFF_GRACE_MS) {
+        this.pointerId = null;
+        this.offSince = null;
+        this.stopCount++;
+        this.listener.stopped?.();
+      }
       return;
     }
+    this.offSince = null;
     this.deviations.push(Math.min(dist / this.halfWidth, OFF_PATH_FACTOR));
     this.trackDirection(index);
     this.idx = index;
-    if (this.idx >= this.lastIndex - 1) {
+    if (this.idx >= this.lastIndex - this.arriveSteps) {
       this.idx = this.lastIndex;
       this.finished = true;
       this.pointerId = null;
@@ -126,7 +149,10 @@ export class PathTracer {
 
   /** Felemelt ujj: a katica megáll (ez nem számít lecsúszásnak). */
   up(pointerId: number): void {
-    if (pointerId === this.pointerId) this.pointerId = null;
+    if (pointerId === this.pointerId) {
+      this.pointerId = null;
+      this.offSince = null;
+    }
   }
 
   /** Szünet vagy rendszergesztus: elengedi a katicát. */

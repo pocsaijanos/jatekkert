@@ -114,6 +114,65 @@ describe('PathTracer', () => {
     expect(t.trace().stops).toBe(1);
   });
 
+  it('rövid kitérőnél (kanyarlevágás) a katica vár, nem áll meg', () => {
+    let stopped = 0;
+    const { t, pts, clock } = tracer('line', { stopped: () => stopped++ });
+    t.down(1, pts[0]!);
+    drag(t, pts, 0, 30);
+    clock.advance(16);
+    t.move(1, { x: pts[33]!.x, y: pts[33]!.y + 100 }); // 2× fél szélesség: türelmi zóna
+    clock.advance(100);
+    t.move(1, pts[36]!);
+    expect(stopped).toBe(0);
+    expect(t.dragging).toBe(true);
+    expect(t.index).toBeGreaterThan(30);
+  });
+
+  it('tartós kitérőnél a türelmi idő után megáll', () => {
+    let stopped = 0;
+    const { t, pts, clock } = tracer('line', { stopped: () => stopped++ });
+    t.down(1, pts[0]!);
+    drag(t, pts, 0, 30);
+    for (let i = 0; i < 25; i++) {
+      clock.advance(16);
+      t.move(1, { x: pts[30]!.x, y: pts[30]!.y + 100 });
+    }
+    expect(stopped).toBe(1);
+    expect(t.dragging).toBe(false);
+  });
+
+  it.each(['zigzag', 'wave', 'circle', 'spiral', 'loop', 'hook'] as const)(
+    '%s: kanyarlevágó ujjal is hazaér, megállás nélkül',
+    (shape) => {
+      const { t, pts, clock } = tracer(shape);
+      // Az ujj a középvonal mozgóátlaga (±150 px): levágja a kanyarokat.
+      const k = 25;
+      t.down(1, pts[0]!);
+      for (let i = 0; i < pts.length; i += 5) {
+        let sx = 0;
+        let sy = 0;
+        let n = 0;
+        for (let j = Math.max(0, i - k); j <= Math.min(pts.length - 1, i + k); j++) {
+          sx += pts[j]!.x;
+          sy += pts[j]!.y;
+          n++;
+        }
+        clock.advance(16);
+        t.move(1, { x: sx / n, y: sy / n });
+      }
+      t.move(1, pts.at(-1)!);
+      expect(t.trace().stops).toBe(0);
+      expect(t.done).toBe(true);
+    },
+  );
+
+  it('a ház közelében már hazaér (nem kell a pont végéig húzni)', () => {
+    const { t, pts } = tracer();
+    t.down(1, pts[0]!);
+    drag(t, pts, 0, pts.length - 5);
+    expect(t.done).toBe(true);
+  });
+
   it('a felemelt ujj nem számít megállásnak', () => {
     const { t, pts } = tracer();
     t.down(1, pts[0]!);
@@ -139,7 +198,8 @@ describe('PathTracer', () => {
     for (let i = 0; i < pts.length; i += 3) {
       t.move(1, pts[i]!);
       expect(t.index).toBeGreaterThanOrEqual(prev);
-      expect(t.index - prev).toBeLessThanOrEqual(6);
+      // Ágváltás nincs: kis lépések; a ház közelében a hazaérés a végpontra igazít.
+      if (!t.done) expect(t.index - prev).toBeLessThanOrEqual(6);
       prev = t.index;
     }
     t.move(1, pts.at(-1)!);
