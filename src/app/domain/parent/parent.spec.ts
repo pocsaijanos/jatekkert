@@ -120,6 +120,11 @@ describe('praiseFor', () => {
     expect(s).not.toMatch(/nem sikerült|rossz|hib/i);
   });
 
+  it('Útvonalnál a pontos vagy a kitartó vezetést', () => {
+    expect(praiseFor([r({ gameId: 'path', meanDeviation: 0.3, stops: 1 })])).toMatch(/ösvényen/);
+    expect(praiseFor([r({ gameId: 'path', meanDeviation: 0.8, stops: 6 })])).toMatch(/Kitartóan/);
+  });
+
   it('a húgnál a segítést', () => {
     expect(praiseFor([r({ gameId: 'peek-feed', reveals: 4, hints: 1 })])).toMatch(/segített/);
   });

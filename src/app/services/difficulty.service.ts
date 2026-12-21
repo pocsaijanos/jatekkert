@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SESSION_REPOSITORY } from '../data/tokens';
 import { DifficultyStrategy } from '../domain/difficulty/difficulty';
+import { PathDifficulty } from '../domain/difficulty/path-difficulty';
 import { StatueDifficulty } from '../domain/difficulty/statue-difficulty';
 import { GameId, SessionResult } from '../domain/model';
 
@@ -16,6 +17,7 @@ export class DifficultyService {
   private readonly sessions = inject(SESSION_REPOSITORY);
   private readonly strategies: Partial<Record<GameId, DifficultyStrategy>> = {
     statue: new StatueDifficulty() as unknown as DifficultyStrategy,
+    path: new PathDifficulty() as unknown as DifficultyStrategy,
   };
 
   async startLevel(playerId: string, gameId: GameId): Promise<number> {

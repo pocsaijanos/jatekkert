@@ -16,6 +16,7 @@ export function praiseFor(sessions: readonly SessionResult[]): string {
   if (!done.length) return 'Ma még nem játszott. Holnap is szívesen várja a kert.';
 
   const statue = done.filter((s) => s.gameId === 'statue');
+  const path = done.filter((s) => s.gameId === 'path');
   const peek = done.filter((s) => s.gameId === 'peek-feed');
   const leveledUp = done.some((s) => s.levelUp);
   const reveals = peek.reduce((sum, s) => sum + (num(s, 'reveals') ?? 0), 0);
@@ -33,6 +34,12 @@ export function praiseFor(sessions: readonly SessionResult[]): string {
     return 'Szépen kivárta az álmos állatoknál: nem koppintott rájuk.';
   if (goHit.length && avg(goHit) >= 0.8)
     return 'Figyelmesen megetette az éhes állatokat, egyet sem hagyott ki.';
+  if (path.length && !inhibition.length) {
+    const dev = path.map((s) => num(s, 'meanDeviation')).filter((x) => x !== undefined);
+    return dev.length && avg(dev) <= 0.5
+      ? 'Óvatosan, az ösvényen maradva vezette haza a katicát.'
+      : 'Kitartóan hazavezette a katicát, akkor is, amikor megállt.';
+  }
   if (reveals > 0)
     return reveals >= 10
       ? 'Egymás után hívta elő az állatokat a bokorból, és vigyázott a testvérére is.'
