@@ -9,6 +9,8 @@ const TITLE: Readonly<Record<GameId, string>> = {
   path: 'Útvonal',
   'peek-reveal': 'Kukucs-Etetés, bal oldal',
   'peek-respond': 'Kukucs-Etetés, jobb oldal',
+  'harvest-shake': 'Almaszüret, bal oldal',
+  'harvest-sort': 'Almaszüret, jobb oldal',
 };
 
 /** A mai játékidő, és játékonként egy mondat, amivel dicsérni lehet. Pontszám nincs. */

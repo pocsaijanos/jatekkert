@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SESSION_REPOSITORY } from '../data/tokens';
 import { LevelStrategy } from '../domain/difficulty/level-strategy';
+import { HarvestDifficulty } from '../domain/difficulty/harvest-difficulty';
 import { PathDifficulty } from '../domain/difficulty/path-difficulty';
 import { StatueDifficulty } from '../domain/difficulty/statue-difficulty';
 import { SessionResult } from '../domain/model';
@@ -16,7 +17,7 @@ const INTRO_AFTER_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 /** A szintes játékok. */
-export type LeveledGame = 'statue' | 'path';
+export type LeveledGame = 'statue' | 'path' | 'harvest-sort';
 
 export interface RoundStart {
   readonly level: number;
@@ -35,6 +36,7 @@ export class RoundService {
   private readonly strategies: { readonly [G in LeveledGame]: LevelStrategy<ResultOf<G>> } = {
     statue: new StatueDifficulty(),
     path: new PathDifficulty(),
+    'harvest-sort': new HarvestDifficulty(),
   };
 
   async start<G extends LeveledGame>(gameId: G, now = new Date()): Promise<RoundStart> {
@@ -46,9 +48,12 @@ export class RoundService {
     };
   }
 
-  /** A 2 éves szerep mozdulata (szint helyett). */
+  /** A 2 éves szerep mozdulata (szint helyett). A két közös játékban ugyanaz a készség, közös előzménnyel. */
   async gesture(): Promise<Gesture> {
-    return new GestureProgression().next(await this.history('peek-reveal'));
+    const rounds = await Promise.all([this.history('peek-reveal'), this.history('harvest-shake')]);
+    return new GestureProgression().next(
+      rounds.flat().sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
+    );
   }
 
   /** Egy kör lezárása: a szintlépés megjelölése és a mentés. Hibát nem dob. */
@@ -73,6 +78,8 @@ export class RoundService {
         return { ...r, levelUp: await this.reachesNext('statue', r) };
       case 'path':
         return { ...r, levelUp: await this.reachesNext('path', r) };
+      case 'harvest-sort':
+        return { ...r, levelUp: await this.reachesNext('harvest-sort', r) };
       default:
         return r;
     }

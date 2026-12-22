@@ -51,7 +51,7 @@ import { Sun } from '../ui/sun';
   styles: `
     :host {
       /* A csempe a képernyőhöz igazodik (fekvő és álló iPad, mini is), de 150 pt alá nem megy. */
-      --tile: clamp(150px, min(27vw, 44vh), 340px);
+      --tile: clamp(150px, min(40vw, 36vh), 340px);
       display: flex;
       flex-direction: column;
       height: 100dvh;
@@ -70,11 +70,10 @@ import { Sun } from '../ui/sun';
     }
     main {
       flex: 1;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 28px;
-      align-content: center;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      gap: 24px;
+      place-content: center;
     }
     .tile {
       width: var(--tile);

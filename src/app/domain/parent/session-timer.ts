@@ -1,5 +1,5 @@
 import type { Clock } from '../../core/clock';
-import { SessionResult } from '../model';
+import { PARTNER_ROLES, SessionResult } from '../model';
 
 export const DEFAULT_SESSION_LIMIT_MIN = 10;
 /** Ennyi háttérben töltött idő után a következő megnyitás új alkalom (pl. másnap reggel). */
@@ -62,13 +62,13 @@ export function startOfLocalDay(now: Date): string {
 
 /**
  * Összes játékidő percben (kerekítve). A közös kör két eredményt ment ugyanarról az időről, ezért a
- * válaszoló szerepé nem számít bele.
+ * jobb oldali szerepé nem számít bele.
  */
 export function playedMinutes(
   sessions: readonly Pick<SessionResult, 'gameId' | 'durationMs'>[],
 ): number {
   const ms = sessions
-    .filter((s) => s.gameId !== 'peek-respond')
+    .filter((s) => !PARTNER_ROLES.includes(s.gameId))
     .reduce((sum, s) => sum + Math.max(0, s.durationMs), 0);
   return Math.round(ms / 60_000);
 }

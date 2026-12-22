@@ -40,6 +40,16 @@ const PRAISE: { readonly [G in GameId]: (rounds: readonly ResultOf<G>[]) => stri
   },
   'peek-reveal': () => 'Egymás után hívta elő az állatokat a bokorból a testvérének: jól segített.',
   'peek-respond': inhibition,
+  'harvest-shake': () => 'Ügyesen rázta a fát, és küldte a gyümölcsöket a testvérének.',
+  'harvest-sort': (rounds) => {
+    if (rounds.some((r) => (r.postSwitchAccuracy ?? 0) >= 0.75))
+      return 'Észrevette, hogy megváltoztak a kosarak, és az új szabály szerint válogatott.';
+    if (rounds.some((r) => r.levelUp))
+      return 'Egyre figyelmesebben válogat: jól megnézi a gyümölcsöt, mielőtt kosárba teszi.';
+    return avg(rounds.map((r) => r.accuracy)) >= 0.7
+      ? 'Figyelmesen megnézte, melyik gyümölcs melyik kosárba való.'
+      : 'Kitartóan válogatott: ha egy gyümölcs visszagurult, újra megpróbálta.';
+  },
 };
 
 /** A ma befejezett játékok dicsérő mondatai, a játékok állandó sorrendjében. */

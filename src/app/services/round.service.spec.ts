@@ -51,4 +51,24 @@ describe('RoundService', () => {
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });
+
+  it('a mozdulat közös a két közös játékban: a Kukucsban tanult söprés az Almaszüretben is jár', async () => {
+    const { rounds, store } = setup();
+    const round = (gameId: 'peek-reveal' | 'harvest-shake', day: number, level = 0, hints = 0) => ({
+      gameId,
+      startedAt: `2026-12-1${day}T10:00:00.000Z`,
+      durationMs: 1,
+      level,
+      completed: true,
+      levelUp: false,
+      reveals: 12,
+      hints,
+    });
+    await store.addAll([0, 1, 2].map((d) => round('peek-reveal', d)));
+    expect(await rounds.gesture()).toBe('tap');
+    await store.addAll([3, 4].map((d) => round('harvest-shake', d)));
+    expect(await rounds.gesture()).toBe('swipe');
+    await store.addAll([round('peek-reveal', 5, 1, 3)]);
+    expect(await rounds.gesture()).toBe('tap');
+  });
 });
