@@ -42,9 +42,4 @@ export const SOUNDS: Readonly<Record<SoundName, readonly Note[]>> = {
   // Szabálycsere: felfelé, majd lefelé futó dallam, mint egy „hoppá”.
   ruleSwitch: arp([392, 523.25, 659.25, 783.99, 659.25, 523.25], 0.12, 0.3, 0.18, 'sine'),
   reward: arp([523.25, 659.25, 783.99, 1046.5], 0.22, 0.6, 0.25, 'triangle'),
-  // Lerakás: puha koppanás és egy csilingelés.
-  place: [
-    { f: 196, at: 0, dur: 0.15, peak: 0.25, type: 'triangle' },
-    { f: 783.99, at: 0.08, dur: 0.35, peak: 0.18, type: 'sine' },
-  ],
 };

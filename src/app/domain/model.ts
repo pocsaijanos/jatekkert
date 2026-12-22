@@ -1,46 +1,22 @@
-/** A játékok, profilok és eredmények közös típusai. Tiszta TypeScript, Angular- és Pixi-mentes. */
+/** A játékok és eredmények közös típusai. Tiszta TypeScript, Angular- és Pixi-mentes. */
 
-/** `playground`: fejlesztői játszótér, nem kerül a gyerekmenübe. */
-export type GameId = 'statue' | 'peek-feed' | 'path' | 'harvest' | 'gate' | 'playground';
-export type Skill = 'inhibition' | 'working-memory' | 'flexibility' | 'fine-motor' | 'cause-effect';
-/** toddler: 2 éves (húg, bal oldal), preschool: 4 éves (báty, jobb oldal). */
-export type AgeBand = 'toddler' | 'preschool';
+/**
+ * Egy játékmodul azonosítója, egyben a mentett kör típusa. A közös játék két szerepe két külön
+ * modul (felfedő és válaszoló), ezért két külön azonosító.
+ */
+export const GAME_IDS = ['statue', 'path', 'peek-reveal', 'peek-respond'] as const;
+export type GameId = (typeof GAME_IDS)[number];
 
-export const AVATARS = ['bunny', 'bear', 'fox', 'owl', 'hedgehog', 'frog'] as const;
-export type AvatarId = (typeof AVATARS)[number];
-
-/** Nincs „lányos/fiús” alapszín, a gyerek választ. */
-export const PROFILE_COLORS = [
-  '#f2b8c6',
-  '#9cc3e6',
-  '#f6d77a',
-  '#8fd1c1',
-  '#b7a6e0',
-  '#f6c9a0',
-] as const;
-export type ProfileColor = (typeof PROFILE_COLORS)[number];
-
-/** Álnév sincs: a profil egy avatar és egy szín. A szülő a felületen az avatarról ismeri fel. */
-export interface PlayerProfile {
-  readonly id: string;
-  readonly avatar: AvatarId;
-  readonly color: ProfileColor;
-  readonly ageBand: AgeBand;
-  readonly createdAt: string; // ISO
+/** Egy kör ideje; a játékmodul alaposztálya méri. */
+export interface RoundTiming {
+  readonly startedAt: string; // ISO
+  readonly durationMs: number;
 }
 
-export interface SessionResult {
-  gameId: GameId;
-  playerId: string;
-  startedAt: string; // ISO
-  durationMs: number;
-  level: number;
-  completed: boolean;
-  levelUp: boolean;
-}
-
-/** Mentett kör: az eredmény mellett a játékspecifikus részletek (pl. Szobor-próbák). */
-export interface StoredSession<TDetails = unknown> extends SessionResult {
-  id?: number; // Dexie ++id
-  details?: TDetails;
+/** Egy lezárt kör közös mezői. Gyereket azonosító adat nincs benne. */
+export interface SessionResult extends RoundTiming {
+  readonly gameId: GameId;
+  readonly level: number;
+  readonly completed: boolean;
+  readonly levelUp: boolean;
 }

@@ -10,11 +10,16 @@ export const LANE_MS = 2400;
 /** Ha a húg ennyi ideig nem koppint, a bokor megmozdul (segítés). */
 export const HINT_AFTER_MS = 5000;
 
+/** A közös záró jelenet (az állatok együtt táncolnak a két oldalon) ideje. */
+export const COOP_OUTRO_MS = 5000;
+
 export type CoopEvents = {
   revealed: CoopAnimal;
   arrived: CoopAnimal;
   resolved: { animal: CoopAnimal; trial: StatueTrial };
   hint: Record<string, never>;
+  /** Minden állat sorra került: záró jelenet, utána `done`. */
+  outro: Record<string, never>;
   done: Record<string, never>;
 };
 
@@ -37,6 +42,7 @@ export class PeekFeedCoop {
   private idleMs = 0;
   private hinted = false;
   private hintCount = 0;
+  private outroLeft: number | null = null;
 
   constructor(level: StatueLevel, rng: Rng, total = PEEK_ANIMALS) {
     // A báty a saját Szobor-szintjének go-arányát kapja, pillangó és szabálycsere nélkül.
@@ -94,6 +100,13 @@ export class PeekFeedCoop {
   }
 
   tick(dtMs: number): void {
+    if (this.outroLeft !== null) {
+      this.outroLeft -= dtMs;
+      if (this.outroLeft > 0) return;
+      this.outroLeft = null;
+      this.events.emit('done', {});
+      return;
+    }
     if (this.inFlight && !this.arrived) {
       this.laneLeft -= dtMs;
       if (this.laneLeft <= 0) {
@@ -119,6 +132,9 @@ export class PeekFeedCoop {
     this.idleMs = 0;
     this.hinted = false;
     this.events.emit('resolved', { animal, trial });
-    if (this.isDone) this.events.emit('done', {});
+    if (this.isDone) {
+      this.outroLeft = COOP_OUTRO_MS;
+      this.events.emit('outro', {});
+    }
   }
 }

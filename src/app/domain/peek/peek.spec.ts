@@ -1,7 +1,7 @@
 import { SeededRng } from '../../core/rng';
 import { STATUE_LEVELS, StatueTrial } from '../statue/statue.types';
 import { GestureProgression, STRUGGLE_HINTS, SWIPE_AFTER_SESSIONS } from './gesture-progression';
-import { HINT_AFTER_MS, LANE_MS, PeekFeedCoop } from './peek-feed.coop';
+import { COOP_OUTRO_MS, HINT_AFTER_MS, LANE_MS, PeekFeedCoop } from './peek-feed.coop';
 
 const trial = (i: number): StatueTrial => ({
   index: i,
@@ -46,15 +46,21 @@ describe('PeekFeedCoop', () => {
     expect(resolved).not.toHaveBeenCalled();
   });
 
-  it('az utolsó döntés után done', () => {
+  it('az utolsó döntés után záró jelenet, majd done', () => {
     const c = make(2);
+    const outro = vi.fn();
     const done = vi.fn();
+    c.events.on('outro', outro);
     c.events.on('done', done);
     for (let i = 0; i < 2; i++) {
       c.reveal();
       c.tick(LANE_MS);
       c.resolve(trial(i));
     }
+    expect(outro).toHaveBeenCalledOnce();
+    expect(done).not.toHaveBeenCalled();
+    c.tick(COOP_OUTRO_MS);
+    c.tick(COOP_OUTRO_MS);
     expect(done).toHaveBeenCalledOnce();
     expect(c.canReveal).toBe(false);
   });

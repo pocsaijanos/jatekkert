@@ -8,28 +8,19 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { PlatformService } from '../core/platform/platform.service';
+import { Placement } from '../art/figure';
+import { AWAKE_BUNNY } from './game-catalog';
+import { PaperFigure } from './ui/paper-figure';
 
 /** A szülőnek szól (ő olvas): így teheti a kezdőképernyőre az appot. */
 @Component({
   selector: 'app-install-guide',
+  imports: [PaperFigure],
   host: { class: 'jk-scroll' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main>
-      <svg class="logo" viewBox="0 0 120 120" width="96" height="96" aria-hidden="true">
-        <rect x="56" y="60" width="8" height="50" rx="4" fill="#7fa56b" />
-        @for (a of petals; track a) {
-          <ellipse
-            cx="60"
-            cy="34"
-            rx="14"
-            ry="22"
-            fill="#f2b8c6"
-            [attr.transform]="'rotate(' + a + ' 60 56)'"
-          />
-        }
-        <circle cx="60" cy="56" r="14" fill="#f6d77a" />
-      </svg>
+    <main class="jk-card">
+      <app-figure class="logo" viewBox="-80 -250 160 260" [parts]="bunny" />
       <h1>Tedd a kezdőképernyőre!</h1>
       <p>
         A Játékkert a kezdőképernyőről indítva működik: így offline is fut, és a játékok emléke
@@ -57,29 +48,34 @@ import { PlatformService } from '../core/platform/platform.service';
           <strong>Megosztás</strong> gombjára.
         </li>
         <li>Válaszd a <strong>Főképernyőhöz adás</strong> pontot.</li>
-        <li>Indítsd a Játékkertet a kezdőképernyőn lévő virág ikonról.</li>
+        <li>Indítsd a Játékkertet a kezdőképernyőn lévő nyuszis ikonról.</li>
       </ol>
       <p class="diag">{{ diag }}</p>
     </main>
   `,
   styles: `
+    :host {
+      background: var(--jk-hill-mid);
+    }
+    .logo {
+      width: 110px;
+    }
     .diag {
       margin-top: 32px;
       font-size: 12px;
-      color: #9a9586;
+      color: var(--jk-muted);
     }
     main {
-      min-height: 100%;
       box-sizing: border-box;
       padding-block: 1.5rem;
       max-width: 36rem;
-      margin: 0 auto;
+      margin: 5vh auto;
       padding-inline: 1.5rem;
       display: flex;
       flex-direction: column;
       justify-content: center;
       line-height: 1.5;
-      font-size: 1.2rem;
+      font-size: 1.15rem;
     }
     h1 {
       margin: 0.5rem 0;
@@ -91,12 +87,12 @@ import { PlatformService } from '../core/platform/platform.service';
       width: 1.3em;
       height: 1.3em;
       vertical-align: -0.25em;
-      color: #2f6fd6;
+      color: var(--jk-action);
     }
   `,
 })
 export class InstallGuide {
-  protected readonly petals = [0, 72, 144, 216, 288];
+  protected readonly bunny: readonly Placement[] = [{ figure: AWAKE_BUNNY, x: 0, y: 0 }];
   /** Hibakereséshez: mit lát az app a futási módról (ha kezdőképernyőről indítva is ez az oldal jön). */
   protected readonly diag: string;
   private readonly platform = inject(PlatformService);

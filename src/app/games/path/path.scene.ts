@@ -1,124 +1,103 @@
 import { Container, Graphics } from 'pixi.js';
+import { LADYBUG, LADYBUG_HOME, LEAF_DONE, LEAF_TODO } from '../../art/figures';
+import { SHADOWS } from '../../art/figure';
+import { PALETTE } from '../../art/palette';
 import { Rect } from '../../core/input/pointer-router';
 import { Point } from '../../domain/path/path.geometry';
-import {
-  LadybugFigure,
-  createHand,
-  createLadybug,
-  createLadybugHome,
-  createSparkle,
-} from '../shared/art';
+import { PATH_OUTRO_MS } from '../../domain/path/path.round';
+import { paper } from '../shared/paper';
+import { PaperScene } from '../shared/paper-scene';
+import { easeOut } from '../shared/tweener';
 
-interface Tween {
-  start: number;
-  ms: number;
-  fn: (t: number) => void;
-  done?: () => void;
+/** A család helye a ház körül a záró jelenetben (a képernyő bal felé esik, ott van hely). */
+const FAMILY: readonly (readonly [dx: number, dy: number])[] = [
+  [-120, 20],
+  [-165, -65],
+  [-125, -150],
+  [-35, -190],
+];
+
+export interface BugPose {
+  readonly pos: Point;
+  readonly heading: number;
+  readonly moving: boolean;
 }
 
 /**
- * Az Útvonal rajza: rét, földút, a katica és a háza. Csak megjelenít; a szabályok a PathTracerben
- * és a PathRoundban vannak. Elcsúszásnál nincs piros jelzés: a katica megtorpan és pislog.
+ * Az Útvonal rajza: papírból vágott út, a katica és a háza. Elcsúszásnál nincs piros jelzés: a
+ * katica megtorpan.
  */
-export class PathScene {
-  readonly root = new Container();
-  private readonly bg = new Graphics();
+export class PathScene extends PaperScene {
   private readonly road = new Graphics();
-  private readonly progressDots = new Graphics();
-  private readonly home = createLadybugHome();
-  private readonly bug: LadybugFigure = createLadybug();
-  private readonly hand = createHand();
-  private readonly ghost: LadybugFigure = createLadybug();
-  private readonly fx = new Container();
-  private tweens: Tween[] = [];
+  private readonly leaves = new Container();
+  private readonly home = paper(LADYBUG_HOME);
+  private readonly bug = paper(LADYBUG);
+  private readonly ghost = paper(LADYBUG);
+  private readonly family = new Container();
   private points: readonly Point[] = [];
-  private now = 0;
   private hintUntil = 0;
   private wobbleUntil = 0;
-  private arrivedAt: number | null = null;
-  private size = '';
+  private atHome = false;
+  private progress = { done: 0, total: 0 };
 
-  constructor(private readonly bounds: () => Rect) {
-    this.ghost.root.alpha = 0.35;
-    this.ghost.root.visible = false;
-    this.hand.visible = false;
-    this.root.addChild(
-      this.bg,
-      this.road,
-      this.progressDots,
-      this.home,
-      this.ghost.root,
-      this.bug.root,
-      this.fx,
-      this.hand,
+  constructor(
+    readBounds: () => Rect,
+    private readonly onResize: () => void,
+  ) {
+    super(readBounds);
+    this.ghost.alpha = 0.6;
+    this.ghost.visible = false;
+    [this.road, this.leaves, this.home, this.family, this.ghost, this.bug].forEach((c, i) =>
+      this.root.addChildAt(c, i + 1),
     );
   }
 
-  setPath(points: readonly Point[], widthPx: number): void {
+  setPath(points: readonly Point[], width: number): void {
     this.points = points;
-    this.arrivedAt = null;
-    this.bug.root.visible = true;
-    this.bug.root.alpha = 1;
-    this.bug.root.scale.set(1);
-    const g = this.road.clear();
-    if (points.length < 2) return;
-    g.moveTo(points[0]!.x, points[0]!.y);
-    for (const p of points) g.lineTo(p.x, p.y);
-    g.stroke({ width: widthPx, color: 0xe3cfa5, cap: 'round', join: 'round' });
+    this.atHome = false;
+    this.bug.visible = true;
+    this.bug.scale.set(1);
+    const trace = (dx: number, dy: number) => {
+      this.road.moveTo(points[0]!.x + dx, points[0]!.y + dy);
+      for (const p of points) this.road.lineTo(p.x + dx, p.y + dy);
+      return this.road;
+    };
+    const line = { width, cap: 'round', join: 'round' } as const;
+    this.road.clear();
+    for (const s of SHADOWS) trace(s.dx, s.dy).stroke({ ...line, color: 0, alpha: s.alpha });
+    trace(0, 0).stroke({ ...line, color: PALETTE.creamShade });
     // Pöttyös középvonal: a „hol menjen” vizuális jelzése.
-    for (let i = 0; i < points.length; i += 6)
-      g.circle(points[i]!.x, points[i]!.y, 4).fill(0xf6eedb);
-    const end = points[points.length - 1]!;
+    for (let i = 4; i < points.length - 6; i += 6)
+      this.road.circle(points[i]!.x, points[i]!.y, 4.5).fill(PALETTE.brown);
+    const end = points.at(-1)!;
     this.home.position.set(end.x, end.y + 34);
   }
 
-  /** Haladásjelző: 5 levél, a kész útvonalaké zöld (szám nélkül). */
+  /** Haladásjelző szám nélkül: a kész útvonal helyén a pötty levéllé nő. */
   setProgress(done: number, total: number): void {
-    const b = this.bounds();
-    const g = this.progressDots.clear();
-    const gap = 46;
-    const x0 = b.x + b.width / 2 - ((total - 1) * gap) / 2;
-    for (let i = 0; i < total; i++)
-      g.ellipse(x0 + i * gap, b.y + 44, 14, 9).fill(i < done ? 0x7fa56b : 0xe6e0d0);
+    this.progress = { done, total };
+    for (const c of this.leaves.removeChildren()) c.destroy({ children: true });
+    const gap = 56;
+    const x0 = this.bounds.x + this.bounds.width / 2 - ((total - 1) * gap) / 2;
+    for (let i = 0; i < total; i++) {
+      const leaf = paper(i < done ? LEAF_DONE : LEAF_TODO);
+      leaf.position.set(x0 + i * gap, this.bounds.y + 48);
+      this.leaves.addChild(leaf);
+    }
   }
 
-  update(now: number, bug: { pos: Point; heading: number; moving: boolean }): void {
-    this.now = now;
-    this.drawBackground();
-    this.tweens = this.tweens.filter((tw) => {
-      const t = Math.min((now - tw.start) / tw.ms, 1);
-      tw.fn(t);
-      if (t < 1) return true;
-      tw.done?.();
-      return false;
-    });
-
-    if (this.arrivedAt === null) {
-      const wobble = now < this.wobbleUntil ? Math.sin(now / 40) * 0.25 : 0;
-      this.bug.root.position.set(bug.pos.x, bug.pos.y);
-      this.bug.root.rotation = bug.heading + wobble;
-      this.bug.walk(now, bug.moving);
-    }
-
-    // Súgás: áttetsző katica és mutató kéz megy végig az út első részén.
-    const hinting = now < this.hintUntil && this.points.length > 1 && this.arrivedAt === null;
-    this.hand.visible = hinting;
-    this.ghost.root.visible = hinting;
-    if (hinting) {
-      const t = ((now % 2400) / 2400) * 0.35;
-      const i = Math.min(this.points.length - 1, Math.round(t * (this.points.length - 1)));
-      const p = this.points[i]!;
-      const q = this.points[Math.min(this.points.length - 1, i + 1)]!;
-      this.ghost.root.position.set(p.x, p.y);
-      this.ghost.root.rotation = Math.atan2(q.y - p.y, q.x - p.x);
-      this.ghost.walk(now, true);
-      this.hand.position.set(p.x + 6, p.y + 6);
-    }
+  moveBug({ pos, heading, moving }: BugPose): void {
+    if (this.atHome) return;
+    const now = this.tweens.now;
+    const wobble = now < this.wobbleUntil ? Math.sin(now / 40) * 0.25 : 0;
+    const waddle = moving ? Math.sin(now / 70) * 0.09 : 0;
+    this.bug.position.set(pos.x, pos.y);
+    this.bug.rotation = heading + wobble + waddle;
   }
 
   /** Mutasd meg, mit kell csinálni (bemutató vagy tétlenség után). */
   hint(ms = 4800): void {
-    this.hintUntil = this.now + ms;
+    this.hintUntil = this.tweens.now + ms;
   }
 
   stopHint(): void {
@@ -127,74 +106,73 @@ export class PathScene {
 
   /** Az ujj lecsúszott: a katica megtorpan (finom rezdülés, hang nélkül). */
   stopped(): void {
-    this.wobbleUntil = this.now + 350;
+    this.wobbleUntil = this.tweens.now + 350;
   }
 
-  /** Hazaért: a katica besétál a házba, csillogás. */
+  /** Hazaért: a katica besétál a házba. */
   arrived(): void {
-    this.arrivedAt = this.now;
-    const from = { x: this.bug.root.x, y: this.bug.root.y };
+    this.atHome = true;
+    this.stopHint();
+    const from = { x: this.bug.x, y: this.bug.y };
     const door = { x: this.home.x, y: this.home.y - 20 };
-    this.tween(
+    this.tweens.run(
       700,
       (t) => {
-        this.bug.root.position.set(from.x + (door.x - from.x) * t, from.y + (door.y - from.y) * t);
-        this.bug.root.scale.set(1 - 0.5 * t);
-        this.bug.walk(this.now, true);
+        this.bug.position.set(from.x + (door.x - from.x) * t, from.y + (door.y - from.y) * t);
+        this.bug.scale.set(1 - 0.5 * t);
       },
-      () => (this.bug.root.visible = false),
+      () => (this.bug.visible = !this.atHome),
     );
-    this.tween(600, (t) => this.home.scale.set(1 + 0.12 * Math.sin(t * Math.PI)));
-    for (let i = 0; i < 6; i++) {
-      const s = createSparkle();
-      const a = (i / 6) * Math.PI * 2;
-      this.fx.addChild(s);
-      this.tween(
-        800,
-        (t) => {
-          s.position.set(
-            this.home.x + Math.cos(a) * 90 * t,
-            this.home.y - 60 + Math.sin(a) * 90 * t,
-          );
-          s.alpha = 1 - t;
-        },
-        () => s.destroy(),
-      );
-    }
+    this.tweens.run(600, (t) => this.home.scale.set(1 + 0.12 * Math.sin(t * Math.PI)));
+    this.burst(door.x, door.y - 40);
   }
 
-  /** A kör vége: a ház körül táncoló pöttyök. */
+  /** Záró jelenet: előjön a házból a katica családja, és együtt táncolnak. */
   outro(): void {
-    for (let i = 0; i < 10; i++) {
-      const s = createSparkle();
-      this.fx.addChild(s);
-      const b = this.bounds();
-      const x = b.x + b.width * (0.1 + 0.8 * (i / 9));
-      this.tween(
-        1600,
-        (t) => {
-          s.position.set(x, b.y + b.height * (0.9 - 0.7 * t));
-          s.alpha = 1 - t;
-        },
-        () => s.destroy(),
+    const door = { x: this.home.x, y: this.home.y - 20 };
+    const beat = 420;
+    FAMILY.forEach(([dx, dy], i) => {
+      const bug = paper(LADYBUG);
+      const size = i === 0 ? 1 : 0.68;
+      bug.scale.set(0);
+      this.family.addChild(bug);
+      this.tweens.after(700 + i * 260, () =>
+        this.tweens.run(PATH_OUTRO_MS, (t) => {
+          const ms = t * PATH_OUTRO_MS;
+          const out = easeOut(Math.min(1, ms / 700));
+          const a = (ms / beat) * Math.PI + i;
+          bug.position.set(door.x + dx * out, door.y + dy * out - Math.abs(Math.sin(a)) * 12 * out);
+          bug.rotation = Math.atan2(dy, dx) + Math.sin(a) * 0.45;
+          bug.scale.set(size * (0.4 + 0.6 * out));
+        }),
       );
-    }
+    });
+    for (let i = 0; i < 5; i++)
+      this.tweens.after(900 + i * 750, () =>
+        this.burst(
+          this.bounds.x + this.bounds.width * (0.12 + 0.16 * i),
+          this.bounds.y + this.bounds.height * (i % 2 ? 0.25 : 0.4),
+          120,
+        ),
+      );
   }
 
-  private drawBackground(): void {
-    const b = this.bounds();
-    const key = `${b.x},${b.y},${b.width},${b.height}`;
-    if (key === this.size) return;
-    this.size = key;
-    this.bg.clear().rect(b.x, b.y, b.width, b.height).fill(0xd9e8c8);
-    for (let i = 0; i < 14; i++) {
-      const x = b.x + ((i * 97) % b.width);
-      const y = b.y + b.height * 0.2 + ((i * 53) % (b.height * 0.75));
-      this.bg.ellipse(x, y, 10, 5).fill(0xc7dba9);
-    }
+  protected onLayout(): void {
+    this.setProgress(this.progress.done, this.progress.total);
+    this.onResize();
   }
 
-  private tween(ms: number, fn: (t: number) => void, done?: () => void): void {
-    this.tweens.push({ start: this.now, ms, fn, done });
+  protected override onUpdate(now: number): void {
+    // Súgás: áttetsző katica és mutató kéz megy végig az út első részén.
+    const hinting = now < this.hintUntil && !this.atHome && this.points.length > 1;
+    this.hand.visible = this.ghost.visible = hinting;
+    if (!hinting) return;
+    const last = this.points.length - 1;
+    const i = Math.round(((now % 2400) / 2400) * 0.35 * last);
+    const p = this.points[i]!;
+    const q = this.points[Math.min(last, i + 1)]!;
+    this.ghost.position.set(p.x, p.y);
+    this.ghost.rotation = Math.atan2(q.y - p.y, q.x - p.x);
+    this.hand.position.set(p.x + 6, p.y + 6);
   }
 }

@@ -16,7 +16,7 @@ export interface CoopAnimal {
 
 /** A húg (felfedő) eredménye. */
 export interface PeekRevealerResult extends SessionResult {
-  readonly gameId: 'peek-feed';
+  readonly gameId: 'peek-reveal';
   readonly reveals: number;
   /** Hányszor kellett a bokornak „segítenie” (5 s tétlenség). */
   readonly hints: number;
@@ -24,6 +24,6 @@ export interface PeekRevealerResult extends SessionResult {
 
 /** A báty (válaszoló) eredménye: Szobor-metrikák, a reakcióidő az állat megérkezésétől számít. */
 export interface PeekResponderResult extends SessionResult, StatueMetrics {
-  readonly gameId: 'peek-feed';
+  readonly gameId: 'peek-respond';
   readonly trials: readonly StatueTrial[];
 }

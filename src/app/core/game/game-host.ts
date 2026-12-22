@@ -14,27 +14,14 @@ import {
 } from '@angular/core';
 import { Application, Container, Graphics } from 'pixi.js';
 import { PerformanceClock } from '../clock';
-import { EventBus } from '../event-bus';
 import { InputSurface } from '../input/input-surface';
 import { InputLayout, InputZoneId } from '../input/pointer-router';
 import { SeededRng } from '../rng';
 import { SOUND_SERVICE } from '../sound/sound.service';
 import { RotateHint } from '../ui/rotate-hint';
 import { FrameScheduler } from './frame-scheduler';
-import {
-  GameContext,
-  GameEvents,
-  GameModule,
-  MODULE_FINISHED,
-  PlayerProfile,
-  SessionResult,
-} from './game.types';
-
-export interface HostedGame {
-  readonly module: GameModule;
-  readonly level: unknown;
-  readonly player: PlayerProfile;
-}
+import { GameResult } from '../../domain/results';
+import { GameContext, GameModule } from './game.types';
 
 const ZONES: Record<number, { layout: InputLayout; ids: InputZoneId[] }> = {
   1: { layout: 'full', ids: ['full'] },
@@ -56,12 +43,27 @@ const ZONES: Record<number, { layout: InputLayout; ids: InputZoneId[] }> = {
     <div #surface class="surface"></div>
     <app-rotate-hint />
     @if (paused()) {
-      <button class="resume" type="button" aria-label="Folytatás" (click)="resume()">
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="48" fill="#ffffff" opacity="0.9" />
-          <path d="M40 30 L72 50 L40 70 Z" fill="#7fa56b" />
-        </svg>
-      </button>
+      <div class="paused">
+        <button class="resume" type="button" aria-label="Folytatás" (click)="resume()">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="48" fill="var(--jk-cream)" />
+            <path
+              d="M40 32 L68 50 L40 68 Z"
+              fill="var(--jk-action)"
+              stroke="var(--jk-action)"
+              stroke-width="8"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button class="quit" type="button" aria-label="Vissza a játékokhoz" (click)="quit.emit()">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="48" fill="var(--jk-cream)" />
+            <path d="M22 50 L50 26 L78 50 V76 H22 Z" fill="var(--jk-action)" />
+            <rect x="43" y="56" width="14" height="20" fill="var(--jk-cream)" />
+          </svg>
+        </button>
+      </div>
     }
   `,
   styles: `
@@ -76,22 +78,36 @@ const ZONES: Record<number, { layout: InputLayout; ids: InputZoneId[] }> = {
       inset: 0;
       touch-action: none;
     }
-    .resume {
+    .paused {
       position: absolute;
       inset: 0;
-      margin: auto;
-      width: 160px;
-      height: 160px;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 24px;
+      background: rgb(23 64 77 / 0.7);
+    }
+    button {
       padding: 0;
       border: 0;
       background: none;
     }
+    .resume {
+      width: 170px;
+      height: 170px;
+    }
+    .quit {
+      width: 88px;
+      height: 88px;
+    }
   `,
 })
 export class GameHost {
-  readonly games = input.required<readonly HostedGame[]>();
-  /** Minden modul végzett: az eredmények játékosonként (a modulok sorrendjében). */
-  readonly finished = output<SessionResult[]>();
+  readonly games = input.required<readonly GameModule[]>();
+  /** Minden modul végzett: az eredmények szerepenként (a modulok sorrendjében). */
+  readonly finished = output<GameResult[]>();
+  /** Kilépés a szünet-képernyőről: a kör eredmény nélkül véget ér. */
+  readonly quit = output<void>();
 
   protected readonly paused = signal(false);
 
@@ -99,11 +115,10 @@ export class GameHost {
   private readonly sound = inject(SOUND_SERVICE);
   private readonly doc = inject(DOCUMENT);
   private readonly scheduler = new FrameScheduler();
-  private readonly events = new EventBus<GameEvents>();
   private readonly clock = new PerformanceClock();
   private app: Application | null = null;
   private surface: InputSurface | null = null;
-  private running: readonly HostedGame[] = [];
+  private running: readonly GameModule[] = [];
   private destroyed = false;
 
   constructor() {
@@ -124,7 +139,7 @@ export class GameHost {
     if (this.paused() || this.running.length === 0) return;
     this.scheduler.pause();
     this.app?.ticker.stop();
-    for (const g of this.running) g.module.pause();
+    for (const g of this.running) g.pause();
     this.paused.set(true);
   }
 
@@ -132,16 +147,15 @@ export class GameHost {
     if (!this.paused()) return;
     this.app?.ticker.start();
     this.scheduler.resume();
-    for (const g of this.running) g.module.resume();
+    for (const g of this.running) g.resume();
     this.paused.set(false);
   }
 
-  /** Leállítja a modulokat, és visszaadja az eredményeiket (közös játéknál játékosonként). */
-  stop(): SessionResult[] {
-    const results = this.running.map((g) => g.module.stop());
+  /** Leállítja a modulokat, és visszaadja az eredményeiket (közös játéknál szerepenként). */
+  stop(): GameResult[] {
+    const results = this.running.map((g) => g.stop());
     this.running = [];
     this.scheduler.clear();
-    this.events.clear();
     return results;
   }
 
@@ -183,13 +197,13 @@ export class GameHost {
     app.ticker.add(() => this.scheduler.tick(this.clock.now()));
 
     this.running = games;
-    const done = new Set<unknown>();
-    this.events.on(MODULE_FINISHED, (e) => {
-      done.add((e as { playerId?: unknown }).playerId);
+    const done = new Set<GameModule>();
+    const finish = (g: GameModule) => {
+      done.add(g);
       // Egy esemény-kör végén zárunk, hogy a modul még befejezhesse a saját eseménykezelését.
       if (done.size >= games.length)
         queueMicrotask(() => this.running.length && this.finished.emit(this.stop()));
-    });
+    };
     games.forEach((g, i) => {
       const stage = new Container();
       const mask = new Graphics();
@@ -205,15 +219,14 @@ export class GameHost {
         get bounds() {
           return zone.bounds;
         },
-        events: this.events,
         sound: this.sound,
         clock: this.clock,
         input: zone,
         rng: new SeededRng(),
-        player: g.player,
         onFrame: (cb) => scheduler.add(cb),
+        finish: () => finish(g),
       };
-      g.module.start(ctx, g.level);
+      g.start(ctx);
     });
   }
 

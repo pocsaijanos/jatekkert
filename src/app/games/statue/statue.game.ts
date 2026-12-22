@@ -1,79 +1,70 @@
-import { Unsubscribe } from '../../core/event-bus';
-import { GameContext, GameModule, MODULE_FINISHED } from '../../core/game/game.types';
+import { SoundName } from '../../core/sound/sound.service';
+import { RoundTiming } from '../../domain/model';
 import { StatueMachine } from '../../domain/statue/statue.machine';
 import { STATUE_LEVELS, StatueResult } from '../../domain/statue/statue.types';
-import { SoundName } from '../../core/sound/sound.service';
 import { FeedbackKind } from '../../domain/statue/trial-runner';
+import { BaseGame } from '../shared/base-game';
 import { StatueScene } from './statue.scene';
 
-export interface StatueStart {
-  readonly level: number;
-  readonly showIntro: boolean;
-}
-
-const FEEDBACK_SOUND: Partial<Record<FeedbackKind, SoundName>> = {
+export const FEEDBACK_SOUND: Partial<Record<FeedbackKind, SoundName>> = {
   feed: 'feed',
   stretch: 'stretch',
   calm: 'sleepHum',
 };
 
 /** Szobor (Go/No-Go): a nyuszi éhes, a maci alszik. A szabályok a StatueMachine-ben, a rajz a StatueScene-ben. */
-export class StatueGame implements GameModule<StatueStart, StatueResult> {
-  readonly id = 'statue' as const;
-  readonly skills = ['inhibition', 'flexibility'] as const;
+export class StatueGame extends BaseGame<StatueResult> {
+  readonly id = 'statue';
+  private machine!: StatueMachine;
+  private scene!: StatueScene;
 
-  private machine: StatueMachine | null = null;
-  private scene: StatueScene | null = null;
-  private ctx: GameContext | null = null;
-  private subs: Unsubscribe[] = [];
+  constructor(private readonly opts: { readonly level: number; readonly showIntro: boolean }) {
+    super();
+  }
 
-  start(ctx: GameContext, start: StatueStart): void {
-    this.ctx = ctx;
-    const level = STATUE_LEVELS[Math.min(Math.max(start.level, 1), STATUE_LEVELS.length) - 1]!;
-    const machine = (this.machine = new StatueMachine(level, ctx.rng, ctx.clock, {
-      showIntro: start.showIntro,
-    }));
+  protected onStart(): void {
+    const { ctx } = this;
+    const machine = (this.machine = new StatueMachine(
+      STATUE_LEVELS[this.opts.level - 1]!,
+      ctx.rng,
+      ctx.clock,
+      { showIntro: this.opts.showIntro },
+    ));
     const scene = (this.scene = new StatueScene(machine.bushes, () => ctx.bounds));
     ctx.stage.addChild(scene.root);
+    scene.relayout();
 
-    this.subs.push(
+    this.listen(
       machine.events.on('trial', (v) => scene.trial(v)),
       machine.events.on('step', (e) => scene.step(e.step)),
       machine.events.on('feedback', (f) => {
         scene.feedback(f.kind);
-        const s = FEEDBACK_SOUND[f.kind];
-        if (s) ctx.sound.play(s);
+        const sound = FEEDBACK_SOUND[f.kind];
+        if (sound) ctx.sound.play(sound);
       }),
       machine.events.on('phase', ({ phase }) => {
+        if (phase === 'done') return ctx.finish();
         scene.phase(phase);
         if (phase === 'ruleSwitch') ctx.sound.play('ruleSwitch');
         if (phase === 'attention') ctx.sound.play('peek');
         if (phase === 'outro') ctx.sound.play('reward');
-        if (phase === 'done') ctx.events.emit(MODULE_FINISHED, { playerId: ctx.player.id });
       }),
       ctx.input.on('down', (e) =>
         scene.hitTarget(e.x, e.y) ? machine.tapTarget(e.t) : machine.tapEmpty(e.t),
       ),
-      ctx.onFrame((now, dt) => {
+      ctx.onFrame((_now, dt) => {
         machine.tick(dt);
-        scene.update(now);
+        scene.update(dt);
       }),
     );
     machine.start();
   }
 
-  pause(): void {
-    this.machine?.pause();
-    this.scene?.reset();
+  override pause(): void {
+    if (this.machine.pause()) this.scene.reset();
   }
 
-  resume(): void {
-    /* a gép a következő képkockától folytatja; a megszakított próba újra jön */
-  }
-
-  stop(): StatueResult {
-    this.subs.forEach((off) => off());
-    this.subs = [];
-    return this.machine!.result(this.ctx!.player.id);
+  protected result(timing: RoundTiming): StatueResult {
+    return this.machine.result(timing);
   }
 }

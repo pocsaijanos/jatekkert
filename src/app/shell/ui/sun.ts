@@ -6,6 +6,11 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { PALETTE, css } from '../../art/palette';
+
+/** Az alkony két árnyalata csak itt fordul elő; a nap mindkettőn ≥ 3:1. */
+const DUSK = 0x6b4a5e;
+const NIGHTFALL = 0x4a3f63;
 
 /**
  * Lemenő nap: az alkalom idejét mutatja szám nélkül. 0-nál fent jár, 1-nél lement, és kijön a hold.
@@ -15,15 +20,20 @@ import {
   selector: 'app-sun',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <svg viewBox="0 0 120 80" aria-hidden="true" [class.ready]="ready()">
-      <rect width="120" height="80" rx="16" [attr.fill]="sky()" />
+    <svg
+      viewBox="0 0 120 80"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      [class.ready]="ready()"
+    >
+      <rect width="120" height="80" [attr.fill]="sky()" />
       @if (progress() < 1) {
-        <circle cx="60" [attr.cy]="sunY()" r="16" fill="#f6c94a" />
+        <circle cx="60" [attr.cy]="sunY()" r="16" fill="var(--jk-honey)" />
       } @else {
-        <circle cx="74" cy="24" r="12" fill="#f4f1de" />
+        <circle cx="74" cy="24" r="12" fill="var(--jk-cream)" />
         <circle cx="80" cy="20" r="11" [attr.fill]="sky()" />
       }
-      <path d="M0 62 Q30 52 60 60 T120 58 V80 H0 Z" fill="#7fa56b" />
+      <path d="M0 62 Q30 52 60 60 T120 58 V80 H0 Z" fill="var(--jk-leaf)" />
     </svg>
   `,
   styles: `
@@ -31,8 +41,12 @@ import {
       display: block;
     }
     svg {
+      display: block;
+      box-sizing: border-box;
       width: 100%;
       height: 100%;
+      border: 5px solid var(--jk-cream);
+      border-radius: 24px;
     }
     /* Csak az első rajz után animál: induláskor nincs „felkelő nap” vagy színátmenet. */
     .ready circle,
@@ -54,7 +68,7 @@ export class Sun {
   protected readonly sunY = computed(() => 18 + this.progress() * 52);
   protected readonly sky = computed(() => {
     const p = this.progress();
-    if (p >= 1) return '#5a6a96';
-    return p < 0.6 ? '#bfe0f5' : p < 0.85 ? '#f5d3b0' : '#e9a98f';
+    if (p >= 1) return css(PALETTE.sky);
+    return css(p < 0.6 ? PALETTE.moon : p < 0.85 ? DUSK : NIGHTFALL);
   });
 }

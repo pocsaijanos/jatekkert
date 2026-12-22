@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { installGuideGuard, standaloneGuard, startedGuard } from './shell/guards';
+import { gameGuard, installGuideGuard, standaloneGuard, startedGuard } from './shell/guards';
 
 export const routes: Routes = [
   {
@@ -13,19 +13,9 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/install-guide').then((m) => m.InstallGuide),
   },
   {
-    path: 'jatszoter',
-    canActivate: [standaloneGuard, startedGuard],
-    loadComponent: () => import('./shell/playground-page').then((m) => m.PlaygroundPage),
-  },
-  {
     path: 'otthon',
     canActivate: [standaloneGuard, startedGuard],
     loadComponent: () => import('./shell/pages/home-page').then((m) => m.HomePage),
-  },
-  {
-    path: 'kert',
-    canActivate: [standaloneGuard, startedGuard],
-    loadComponent: () => import('./shell/pages/garden-page').then((m) => m.GardenPage),
   },
   {
     path: 'szulo',
@@ -33,19 +23,9 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/pages/parent-page').then((m) => m.ParentPage),
   },
   {
-    path: 'jatek/szobor/:playerId',
-    canActivate: [standaloneGuard, startedGuard],
-    loadComponent: () => import('./shell/pages/statue-page').then((m) => m.StatuePage),
-  },
-  {
-    path: 'jatek/utvonal/:playerId',
-    canActivate: [standaloneGuard, startedGuard],
-    loadComponent: () => import('./shell/pages/path-page').then((m) => m.PathPage),
-  },
-  {
-    path: 'jatek/kukucs',
-    canActivate: [standaloneGuard, startedGuard],
-    loadComponent: () => import('./shell/pages/peek-page').then((m) => m.PeekPage),
+    path: 'jatek/:slug',
+    canActivate: [standaloneGuard, startedGuard, gameGuard],
+    loadComponent: () => import('./shell/pages/game-page').then((m) => m.GamePage),
   },
   { path: '**', redirectTo: '' },
 ];

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 /**
  * Álló iPadnél: „fordítsd el” animáció szöveg nélkül. A játékok fekvő képernyőre készültek
- * (bal fél a húgé, jobb a bátyé), az iOS a manifest `orientation`-jét nem tartja be.
+ * (a közös játék két fele egymás mellett van), az iOS a manifest `orientation`-jét nem tartja be.
  * Csak CSS dönt (media query), így forgatáskor azonnal eltűnik.
  */
 @Component({
@@ -18,23 +18,23 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
             width="50"
             height="80"
             rx="8"
-            fill="#fffdf8"
-            stroke="#3d4a3a"
+            fill="var(--jk-cream)"
+            stroke="var(--jk-ink)"
             stroke-width="4"
           />
-          <circle cx="60" cy="92" r="3" fill="#3d4a3a" />
+          <circle cx="60" cy="92" r="3" fill="var(--jk-ink)" />
         </g>
         <path
           d="M100 40 A44 44 0 0 1 96 86"
           fill="none"
-          stroke="#7fa56b"
+          stroke="var(--jk-honey)"
           stroke-width="5"
           stroke-linecap="round"
         />
         <path
           d="M90 82 L97 90 L104 80"
           fill="none"
-          stroke="#7fa56b"
+          stroke="var(--jk-honey)"
           stroke-width="5"
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -53,7 +53,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         z-index: 20;
         display: grid;
         place-items: center;
-        background: #fbf8f1;
+        background: var(--jk-sky);
       }
     }
     svg {

@@ -1,21 +1,25 @@
-/* Globális alapok: iPad, érintés, nincs görgetés és nagyítás. */
+/*
+ * Globális alapok: iPad, érintés, nincs görgetés és nagyítás.
+ * A --jk-* színek az art/palette.ts-ből jönnek (applyPalette, induláskor).
+ */
 :root {
-  --jk-bg: #cfe3c4;
-  --jk-ink: #3d4a3a;
-  --jk-accent: #f2b8c6;
   font-family:
     system-ui,
     -apple-system,
     'Segoe UI',
     sans-serif;
   color: var(--jk-ink);
+  /*
+   * Csak a gyökéren: a body háttere eltakarná a z-index: -1-es papírtájat.
+   * A tartalék érték az első képkockához kell, amíg a paletta be nem töltődik.
+   */
+  background: var(--jk-sky, #17404d);
 }
 
 html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--jk-bg);
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
@@ -46,4 +50,50 @@ textarea {
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* A szülői felület közös elemei. */
+.jk-card {
+  margin-bottom: 20px;
+  padding: 18px 24px;
+  border-radius: 22px;
+  background: var(--jk-cream);
+  color: var(--jk-ink);
+  font-size: 18px;
+  line-height: 1.45;
+  box-shadow:
+    3px 6px 0 rgb(0 0 0 / 0.16),
+    6px 12px 14px rgb(0 0 0 / 0.18);
+}
+.jk-card h2 {
+  margin: 0 0 8px;
+}
+.jk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.jk-btn {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--jk-cream-shade);
+  color: var(--jk-ink);
+  font: inherit;
+}
+.jk-btn.primary {
+  background: var(--jk-action);
+  color: var(--jk-cream);
+}
+.jk-muted {
+  color: var(--jk-muted);
+}
+:focus-visible {
+  outline: 4px solid var(--jk-honey);
+  outline-offset: 3px;
 }

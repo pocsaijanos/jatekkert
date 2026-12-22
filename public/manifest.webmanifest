@@ -4,8 +4,8 @@
   "lang": "hu",
   "display": "standalone",
   "orientation": "landscape",
-  "background_color": "#cfe3c4",
-  "theme_color": "#cfe3c4",
+  "background_color": "#17404d",
+  "theme_color": "#17404d",
   "scope": "./",
   "start_url": "./",
   "icons": [

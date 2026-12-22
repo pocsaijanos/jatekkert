@@ -1,282 +1,243 @@
 import { Container, Graphics } from 'pixi.js';
+import { BUSH } from '../../art/figures';
 import { Rect } from '../../core/input/pointer-router';
-import { StatuePhase, StatueTrialView } from '../../domain/statue/statue.machine';
+import { OUTRO_MS, StatuePhase, StatueTrialView } from '../../domain/statue/statue.machine';
 import { FeedbackKind, TrialStep } from '../../domain/statue/trial-runner';
-import {
-  AnimalFigure,
-  createAnimal,
-  createBush,
-  createButterfly,
-  createCarrot,
-  createHand,
-  createSparkle,
-  createZzz,
-} from '../shared/art';
+import { Animal, createAnimal, createButterfly, paper } from '../shared/paper';
+import { PaperScene } from '../shared/paper-scene';
+import { easeOut } from '../shared/tweener';
 
 const SHOW_MS = 200;
-const ease = (t: number) => 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
-
-interface Tween {
-  readonly start: number;
-  readonly ms: number;
-  readonly fn: (t: number) => void;
-  readonly done?: () => void;
-}
+const BUTTERFLY_HIT_R = 95;
 
 /**
- * A Szobor rajzolása. Nem tud a szabályokról: a gép eseményeiből (trial, step, feedback, phase)
- * dolgozik. A találatvizsgálat (`hitTarget`) itt van, mert a geometria a jelenetben él.
+ * A Szobor rajza. A gép eseményeiből (trial, step, feedback, phase) dolgozik. A találatvizsgálat
+ * (`hitTarget`) itt van, mert a geometria a jelenetben él.
  */
-export class StatueScene {
-  readonly root = new Container();
-  private readonly sky = new Graphics();
-  private readonly animalLayer = new Container();
-  private readonly ground = new Graphics();
+export class StatueScene extends PaperScene {
+  private readonly animals = new Container();
+  /** Próba közben a bokrok alja alatt nem látszik állat (ott bújik el). */
+  private readonly groundMask = new Graphics();
   private readonly bushLayer = new Container();
-  private readonly fxLayer = new Container();
-  private readonly bushes: Graphics[] = [];
+  private readonly bushes: Container[];
   private readonly bunny = createAnimal('bunny');
   private readonly bear = createAnimal('bear');
+  private readonly hedgehog = createAnimal('hedgehog');
   private readonly butterfly = createButterfly();
-  private readonly hand = createHand();
-  private readonly zzz = createZzz();
-  private tweens: Tween[] = [];
-  private active: { view: StatueTrialView; fig: AnimalFigure | null } | null = null;
-  private now = 0;
-  private size = '';
-  private groundY = 0;
+  /** Az állatok és a bokrok mérete: kevesebb bokornál nagyobbak. */
+  private size = 1;
+  /** Az éppen éhes állat: szabálycsere után a maci. */
+  private hungry: Animal = this.bunny;
+  private active: { readonly view: StatueTrialView; readonly animal: Animal | null } | null = null;
 
-  constructor(
-    private readonly bushCount: number,
-    private readonly getBounds: () => Rect,
-  ) {
-    this.root.addChild(this.sky, this.animalLayer, this.ground, this.bushLayer, this.fxLayer);
-    this.animalLayer.addChild(this.bunny.root, this.bear.root);
-    this.fxLayer.addChild(this.butterfly, this.zzz, this.hand);
-    for (let i = 0; i < bushCount; i++) {
-      const b = createBush();
-      this.bushes.push(b);
-      this.bushLayer.addChild(b);
-    }
+  constructor(bushCount: number, readBounds: () => Rect) {
+    super(readBounds);
+    this.bushes = Array.from({ length: bushCount }, () => paper(BUSH));
+    this.animals.addChild(this.bunny.root, this.bear.root, this.hedgehog.root);
+    this.bushLayer.addChild(...this.bushes);
+    this.root.addChildAt(this.animals, 1);
+    this.root.addChildAt(this.bushLayer, 2);
+    this.root.addChild(this.groundMask);
+    this.fx.addChildAt(this.butterfly.root, 0);
     this.hideAll();
   }
 
-  update(now: number): void {
-    this.now = now;
-    this.layout();
-    this.tweens = this.tweens.filter((tw) => {
-      const t = (now - tw.start) / tw.ms;
-      tw.fn(Math.min(t, 1));
-      if (t < 1) return true;
-      tw.done?.();
-      return false;
-    });
-    // Alvó állat: a zzz lebeg.
-    if (this.zzz.visible) this.zzz.alpha = 0.6 + 0.4 * Math.sin(now / 300);
-    if (this.butterfly.visible) this.butterfly.scale.x = 0.7 + 0.3 * Math.abs(Math.sin(now / 90));
-  }
-
-  /** Új próba: az állat a bokor mögött vár. Go = ébren (éhes), no-go = alszik. A B szabálynál fordítva. */
+  /** Új próba: az állat a bokor mögött vár. Az A szabálynál a nyuszi éhes, a B-nél a maci. */
   trial(view: StatueTrialView): void {
     this.hideAll();
-    const hungry = view.stimulus === 'go';
+    this.hungry = view.ruleSet === 'A' ? this.bunny : this.bear;
     if (view.stimulus === 'distractor') {
-      this.active = { view, fig: null };
+      this.active = { view, animal: null };
       return;
     }
-    // A: a nyuszi éhes, a maci alszik. B: a maci éhes, a nyuszi alszik.
-    const hungryIsBunny = view.ruleSet === 'A';
-    const fig = hungry === hungryIsBunny ? this.bunny : this.bear;
-    fig.setAwake(hungry);
-    fig.body.scale.set(1);
-    fig.body.rotation = 0;
-    this.active = { view, fig };
+    const awake = view.stimulus === 'go';
+    const animal = awake === (view.ruleSet === 'A') ? this.bunny : this.bear;
+    animal.setAwake(awake);
+    this.active = { view, animal };
   }
 
   step(step: TrialStep): void {
     const a = this.active;
     if (!a) return;
-    const bush = this.bushes[a.view.bush]!;
-    if (step === 'emerging') {
-      if (a.fig) {
-        a.fig.root.visible = true;
-        a.fig.root.x = bush.x;
-        this.tween(
-          SHOW_MS,
-          (t) => (a.fig!.root.y = this.hiddenY() + (this.shownY() - this.hiddenY()) * ease(t)),
-        );
-        if (a.view.stimulus === 'nogo') this.showZzz(bush.x + 40, this.shownY() - 210);
-      } else {
-        this.butterfly.visible = true;
-        this.butterfly.position.set(bush.x, this.groundY - 220);
-        this.tween(SHOW_MS, (t) => (this.butterfly.alpha = t));
-      }
-    } else if (step === 'hiding') {
-      this.zzz.visible = false;
-      if (a.fig) {
-        const fig = a.fig;
-        const from = fig.root.y;
-        this.tween(
-          SHOW_MS,
-          (t) => (fig.root.y = from + (this.hiddenY() - from) * ease(t)),
-          () => (fig.root.visible = false),
-        );
-      } else {
-        this.tween(
-          SHOW_MS,
-          (t) => (this.butterfly.alpha = 1 - t),
-          () => (this.butterfly.visible = false),
-        );
-      }
-    } else if (step === 'idle') {
-      this.active = null;
-    }
+    if (step === 'emerging') this.emerge(a.view, a.animal);
+    else if (step === 'hiding') this.hide(a.animal);
+    else if (step === 'idle') this.active = null;
   }
 
   feedback(kind: FeedbackKind): void {
-    const a = this.active;
-    if (!a) return;
-    const fig = a.fig;
-    if (kind === 'feed' && fig) {
-      const carrot = createCarrot();
-      carrot.position.set(fig.root.x + 10, fig.root.y - 80);
-      this.fxLayer.addChild(carrot);
-      this.tween(
-        500,
-        (t) => {
-          carrot.scale.set(1 - t * 0.6);
-          fig.body.y = -Math.sin(t * Math.PI) * 30;
-        },
-        () => carrot.destroy(),
-      );
-      this.burst(fig.root.x, fig.root.y - 150);
-    } else if (kind === 'stretch' && fig) {
-      // Nyújtózik és visszaalszik: vicces, nem „rossz”.
-      this.tween(650, (t) => {
-        fig.body.scale.y = 1 + 0.16 * Math.sin(t * Math.PI);
-        fig.body.rotation = 0.08 * Math.sin(t * Math.PI * 2);
-      });
-    } else if (kind === 'calm' && fig) {
-      fig.setAwake(false);
-      this.tween(600, (t) => (fig.body.scale.x = 1 + 0.04 * Math.sin(t * Math.PI)));
-    } else if (kind === 'flutter') {
-      const from = { x: this.butterfly.x, y: this.butterfly.y };
-      this.tween(600, (t) => this.butterfly.position.set(from.x + t * 160, from.y - t * 200));
+    const animal = this.active?.animal;
+    if (kind === 'flutter') {
+      const { x, y } = this.butterfly.root;
+      this.tweens.run(600, (t) => this.butterfly.root.position.set(x + t * 160, y - t * 200));
     }
+    if (!animal) return;
+    if (kind === 'feed') this.feedAnimal(animal);
+    else if (kind === 'stretch') this.stretchAnimal(animal);
+    else if (kind === 'calm') this.breatheAnimal(animal);
   }
 
-  /** Fázis-animációk: bemutató (mutató kéz), szabálycsere, figyelem, lezárás. */
   phase(phase: StatuePhase): void {
-    this.hand.visible = false;
     if (phase === 'intro') this.playIntro();
     else if (phase === 'ruleSwitch') this.playRuleSwitch();
     else if (phase === 'attention') this.playAttention();
-    else if (phase === 'outro') this.playOutro();
+    else if (phase === 'outro') {
+      this.hideAll();
+      this.animalsInFront(true);
+      this.dance([this.bunny, this.hedgehog, this.bear], OUTRO_MS);
+    } else this.hideAll();
   }
 
-  /** Igaz, ha a koppintás az aktuális állatot (vagy pillangót) érte. */
   hitTarget(x: number, y: number): boolean {
     const a = this.active;
     if (!a) return false;
-    if (!a.fig) return Math.hypot(x - this.butterfly.x, y - this.butterfly.y) < 90;
-    const { hit, root } = a.fig;
-    return Math.hypot(x - (root.x + hit.x), y - (root.y + hit.y)) < hit.r;
+    if (a.animal) return a.animal.contains(x, y);
+    const b = this.butterfly.root;
+    return Math.hypot(x - b.x, y - b.y) < BUTTERFLY_HIT_R;
   }
 
-  /** Szünetnél: minden figura elbújik, a gép a próbát újraindítja. */
+  /** Megszakított próba: az állat eltűnik, a gép a próbát újraindítja. */
   reset(): void {
-    this.tweens = [];
+    this.tweens.clear();
     this.hideAll();
     this.active = null;
   }
 
-  private playIntro(): void {
-    const first = this.bushes[0]!;
-    const last = this.bushes[this.bushes.length - 1]!;
-    // 1) Éhes nyuszi előbújik, a kéz megeteti.
-    this.bunny.setAwake(true);
-    this.bunny.root.visible = true;
-    this.bunny.root.x = first.x;
-    this.tween(
-      300,
-      (t) => (this.bunny.root.y = this.hiddenY() + (this.shownY() - this.hiddenY()) * ease(t)),
-    );
-    this.moveHand(first.x + 150, this.groundY + 60, first.x, this.shownY() - 100, 400, 1200, () => {
-      this.active = {
-        view: { index: -1, practice: true, stimulus: 'go', ruleSet: 'A', bush: 0 },
-        fig: this.bunny,
-      };
-      this.feedback('feed');
+  protected onLayout(): void {
+    const gap = this.bounds.width / this.bushes.length;
+    this.size = Math.min(1.5, gap / 235);
+    const { x, y, width } = this.bounds;
+    this.groundMask
+      .clear()
+      .rect(x, y, width, this.ground + 12 - y)
+      .fill(0xffffff);
+    for (const a of [this.bunny, this.bear, this.hedgehog]) a.root.scale.set(this.size);
+    this.bushes.forEach((bush, i) => {
+      bush.position.set(this.bounds.x + gap * (i + 0.5), this.ground + 18);
+      bush.scale.set(this.size);
     });
-    // 2) Alvó maci: a kéz odamegy, de nem koppint, visszahúzódik.
-    this.later(2600, () => {
-      this.bunny.root.visible = false;
-      this.bear.setAwake(false);
-      this.bear.root.visible = true;
-      this.bear.root.x = last.x;
-      this.bear.root.y = this.shownY();
-      this.showZzz(last.x + 40, this.shownY() - 210);
-      this.moveHand(
-        last.x + 150,
-        this.groundY + 60,
-        last.x + 70,
-        this.shownY() - 60,
-        3000,
-        900,
-        () => {
-          this.tween(500, (t) => (this.hand.x = last.x + 70 + t * 120));
-        },
-      );
-    });
-    this.later(5600, () => this.hideAll());
   }
 
-  private playRuleSwitch(): void {
-    const b = this.getBounds();
-    const cx = b.x + b.width / 2;
-    this.bunny.root.visible = this.bear.root.visible = true;
-    this.bunny.root.position.set(cx - 130, this.shownY());
-    this.bear.root.position.set(cx + 130, this.shownY());
-    this.bunny.setAwake(true);
-    this.bear.setAwake(false);
-    this.showZzz(cx + 170, this.shownY() - 210);
-    // Hoppá: a maci felébred és éhes lesz, a nyuszi elalszik.
-    this.later(1500, () => {
-      this.bear.setAwake(true);
-      this.bunny.setAwake(false);
-      this.showZzz(cx - 90, this.shownY() - 210);
-      this.tween(500, (t) => (this.bear.body.y = -Math.sin(t * Math.PI) * 30));
+  protected override onUpdate(now: number): void {
+    if (this.butterfly.root.visible) this.butterfly.flap(now);
+  }
+
+  private emerge(view: StatueTrialView, animal: Animal | null): void {
+    const x = this.bushes[view.bush]!.x;
+    if (!animal) {
+      const b = this.butterfly.root;
+      b.visible = true;
+      b.alpha = 0;
+      b.position.set(x, this.ground - 210 * this.size);
+      b.scale.set(this.size);
+      this.tweens.run(SHOW_MS, (t) => (b.alpha = t));
+      return;
+    }
+    this.popUp(animal, x, SHOW_MS, view.stimulus === 'nogo');
+  }
+
+  private hide(animal: Animal | null): void {
+    this.zzz.visible = false;
+    if (!animal) {
+      const b = this.butterfly.root;
+      this.tweens.run(
+        SHOW_MS,
+        (t) => (b.alpha = 1 - t),
+        () => (b.visible = false),
+      );
+      return;
+    }
+    const from = animal.root.y;
+    this.tweens.run(
+      SHOW_MS,
+      (t) => (animal.root.y = from + (this.hiddenY - from) * easeOut(t)),
+      () => (animal.root.visible = false),
+    );
+  }
+
+  private popUp(animal: Animal, x: number, ms = SHOW_MS, asleep = false): void {
+    animal.root.visible = true;
+    animal.root.position.set(x, this.hiddenY);
+    this.tweens.run(ms, (t) => {
+      animal.root.y = this.hiddenY + (this.shownY - this.hiddenY) * easeOut(t);
+      if (asleep) this.showZzz(animal);
     });
-    this.later(2600, () =>
-      this.moveHand(cx + 300, this.groundY + 60, cx + 130, this.shownY() - 100, 0, 900, () =>
-        this.feedbackBear(),
+  }
+
+  /** Bemutató szöveg nélkül: az éhes nyuszit a kéz megeteti, az alvó macihoz odamegy, de nem nyúl. */
+  private playIntro(): void {
+    this.hideAll();
+    const first = this.bushes[0]!.x;
+    const last = this.bushes.at(-1)!.x;
+    this.popUp(this.bunny, first, 300);
+    this.tweens.after(400, () =>
+      this.moveHand(
+        first + 170,
+        this.ground + 60,
+        first + 10,
+        this.shownY - 95 * this.size,
+        1200,
+        () => this.feedAnimal(this.bunny),
       ),
     );
-    this.later(4300, () => this.hideAll());
-  }
-
-  private feedbackBear(): void {
-    this.active = {
-      view: { index: -1, practice: true, stimulus: 'go', ruleSet: 'B', bush: 0 },
-      fig: this.bear,
-    };
-    this.feedback('feed');
-  }
-
-  private playAttention(): void {
-    const b = this.getBounds();
-    this.bunny.setAwake(true);
-    this.bunny.root.visible = true;
-    this.bunny.root.position.set(b.x + b.width / 2, this.shownY());
-    this.tween(1600, (t) => (this.bunny.body.rotation = 0.15 * Math.sin(t * Math.PI * 6)));
-  }
-
-  private playOutro(): void {
-    this.bushes.forEach((bush, i) =>
-      this.tween(1200, (t) => (bush.rotation = 0.06 * Math.sin(t * Math.PI * 4 + i))),
+    this.tweens.after(2600, () => {
+      this.hideAll();
+      this.bear.setAwake(false);
+      this.popUp(this.bear, last, 300, true);
+    });
+    this.tweens.after(3300, () =>
+      this.moveHand(
+        last + 170,
+        this.ground + 60,
+        last + 70 * this.size,
+        this.shownY - 50 * this.size,
+        900,
+        () => {
+          const x = this.hand.x;
+          this.tweens.run(500, (t) => (this.hand.x = x + t * 110));
+          this.breatheAnimal(this.bear);
+        },
+      ),
     );
-    const b = this.getBounds();
-    this.burst(b.x + b.width / 2, this.groundY - 260);
+    this.tweens.after(5600, () => this.hideAll());
+  }
+
+  /** Szabálycsere: a maci felébred és éhes lesz, a nyuszi elalszik. */
+  private playRuleSwitch(): void {
+    this.hideAll();
+    this.animalsInFront(true);
+    const cx = this.bounds.x + this.bounds.width / 2;
+    const y = this.frontY;
+    for (const [animal, dx] of [
+      [this.bunny, -110 * this.size],
+      [this.bear, 110 * this.size],
+    ] as const) {
+      animal.root.visible = true;
+      animal.root.position.set(cx + dx, y);
+    }
+    this.bear.setAwake(false);
+    this.showZzz(this.bear);
+    this.tweens.after(1500, () => {
+      this.bear.setAwake(true);
+      this.bunny.setAwake(false);
+      this.showZzz(this.bunny);
+      this.tweens.run(500, (t) => (this.bear.body.y = -Math.sin(t * Math.PI) * 30));
+    });
+    this.tweens.after(2600, () =>
+      this.moveHand(cx + 330, y + 40, cx + 120 * this.size, y - 95 * this.size, 900, () =>
+        this.feedAnimal(this.bear),
+      ),
+    );
+    this.tweens.after(4300, () => this.hideAll());
+  }
+
+  /** Megszólítás néhány kihagyás után: az éhes állat középen integet. */
+  private playAttention(): void {
+    this.hideAll();
+    this.animalsInFront(true);
+    const { root, body } = this.hungry;
+    root.visible = true;
+    root.position.set(this.bounds.x + this.bounds.width / 2, this.frontY);
+    this.tweens.run(1600, (t) => (body.rotation = 0.15 * Math.sin(t * Math.PI * 6)));
   }
 
   private moveHand(
@@ -284,84 +245,36 @@ export class StatueScene {
     y0: number,
     x1: number,
     y1: number,
-    delay: number,
     ms: number,
-    done?: () => void,
+    done: () => void,
   ): void {
-    this.later(delay, () => {
-      this.hand.visible = true;
-      this.tween(
-        ms,
-        (t) => this.hand.position.set(x0 + (x1 - x0) * ease(t), y0 + (y1 - y0) * ease(t)),
-        done,
-      );
-    });
+    this.hand.visible = true;
+    this.hand.position.set(x0, y0);
+    this.tweens.run(
+      ms,
+      (t) => this.hand.position.set(x0 + (x1 - x0) * easeOut(t), y0 + (y1 - y0) * easeOut(t)),
+      done,
+    );
   }
 
-  private burst(x: number, y: number): void {
-    for (let i = 0; i < 6; i++) {
-      const s = createSparkle();
-      const a = (i / 6) * Math.PI * 2;
-      this.fxLayer.addChild(s);
-      this.tween(
-        600,
-        (t) => {
-          s.position.set(x + Math.cos(a) * 80 * t, y + Math.sin(a) * 80 * t);
-          s.alpha = 1 - t;
-        },
-        () => s.destroy(),
-      );
-    }
-  }
-
-  private showZzz(x: number, y: number): void {
-    this.zzz.visible = true;
-    this.zzz.position.set(x, y);
+  /** Próba közben az állatok a bokrok mögött bújnak elő, a jelenetekben elöl állnak. */
+  private animalsInFront(front: boolean): void {
+    this.root.setChildIndex(this.animals, front ? 2 : 1);
+    this.animals.mask = front ? null : this.groundMask;
+    this.groundMask.visible = !front;
   }
 
   private hideAll(): void {
-    for (const f of [this.bunny, this.bear]) {
-      f.root.visible = false;
-      f.root.y = this.hiddenY();
-      f.body.y = 0;
-    }
-    this.butterfly.visible = false;
-    this.zzz.visible = false;
-    this.hand.visible = false;
+    this.animalsInFront(false);
+    for (const a of [this.bunny, this.bear, this.hedgehog]) a.reset();
+    this.butterfly.root.visible = this.zzz.visible = this.hand.visible = false;
   }
 
-  private later(ms: number, fn: () => void): void {
-    this.tween(ms, () => undefined, fn);
+  private get shownY(): number {
+    return this.ground + 18 - 52 * this.size;
   }
 
-  private tween(ms: number, fn: (t: number) => void, done?: () => void): void {
-    this.tweens.push({ start: this.now, ms: Math.max(ms, 1), fn, done });
-  }
-
-  private shownY(): number {
-    return this.groundY - 30;
-  }
-
-  private hiddenY(): number {
-    return this.groundY + 240;
-  }
-
-  private layout(): void {
-    const b = this.getBounds();
-    const key = `${b.x},${b.y},${b.width},${b.height}`;
-    if (key === this.size) return;
-    this.size = key;
-    this.groundY = b.y + b.height * 0.8;
-    this.sky.clear().rect(b.x, b.y, b.width, b.height).fill(0xdcebf2);
-    this.ground
-      .clear()
-      .rect(b.x, this.groundY, b.width, b.y + b.height - this.groundY)
-      .fill(0xb9d39f);
-    const gap = b.width / this.bushCount;
-    const scale = Math.min(1, gap / 230);
-    this.bushes.forEach((bush, i) => {
-      bush.position.set(b.x + gap * (i + 0.5), this.groundY + 10);
-      bush.scale.set(scale);
-    });
+  private get hiddenY(): number {
+    return this.ground + 250 * this.size;
   }
 }

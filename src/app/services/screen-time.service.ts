@@ -1,7 +1,6 @@
 import { DOCUMENT, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { PerformanceClock } from '../core/clock';
-import { SESSION_REPOSITORY } from '../data/tokens';
-import { SessionTimer, playedMinutes, startOfLocalDay } from '../domain/parent/session-timer';
+import { SessionTimer } from '../domain/parent/session-timer';
 import { SettingsService } from './settings.service';
 
 const REFRESH_MS = 5000;
@@ -13,7 +12,6 @@ const REFRESH_MS = 5000;
 @Injectable({ providedIn: 'root' })
 export class ScreenTimeService {
   private readonly settings = inject(SettingsService);
-  private readonly sessions = inject(SESSION_REPOSITORY);
   private readonly timer = new SessionTimer(new PerformanceClock());
   private readonly tick = signal(0);
 
@@ -48,10 +46,6 @@ export class ScreenTimeService {
   /** Ha hosszú szünet után tért vissza a gyerek, ez új alkalmat indít. */
   ensureStarted(): void {
     if (!this.timer.started) this.begin();
-  }
-
-  async todayMinutes(now = new Date()): Promise<number> {
-    return playedMinutes(await this.sessions.since(startOfLocalDay(now)));
   }
 
   private refresh(): void {

@@ -1,5 +1,5 @@
-import { GameId, PlayerProfile, StoredSession } from './model';
-import { WorldState } from './world/world.types';
+import { GameId } from './model';
+import { GameResult, StoredSession } from './results';
 
 /** Szülői beállítások. Új kulcs = új mező itt. */
 export interface Settings {
@@ -9,25 +9,13 @@ export interface Settings {
 }
 export type SettingKey = keyof Settings;
 
-export interface ProfileRepository {
-  list(): Promise<PlayerProfile[]>;
-  put(profile: PlayerProfile): Promise<void>;
-  /** A profillal együtt a körei is törlődnek (egy tranzakcióban): gyerekadat ne maradjon árván. */
-  remove(id: string): Promise<void>;
-}
-
 export interface SessionRepository {
-  /** Visszaadja az új kör azonosítóját (a jutalom `earnedFrom.sessionId`-je). */
-  add(session: StoredSession): Promise<number>;
-  /** Egy játékos egy játékának legutóbbi `limit` köre, időrendben (a legrégebbi az első). */
-  history(playerId: string, gameId: GameId, limit?: number): Promise<StoredSession[]>;
+  /** Egy kör összes eredménye egy tranzakcióban (közös játéknál kettő). */
+  addAll(results: readonly GameResult[]): Promise<void>;
+  /** Egy játék legutóbbi `limit` köre, időrendben (a legrégebbi az első). */
+  history<G extends GameId>(gameId: G, limit?: number): Promise<StoredSession<G>[]>;
   /** Minden kör, ami `fromIso` óta indult (pl. a mai játékidőhöz), időrendben. */
   since(fromIso: string): Promise<StoredSession[]>;
-}
-
-export interface WorldRepository {
-  load(): Promise<WorldState | null>;
-  save(state: WorldState): Promise<void>;
 }
 
 export interface SettingsRepository {
@@ -37,9 +25,7 @@ export interface SettingsRepository {
 
 /** Az egész adatbázis egyben, az exporthoz és az importhoz. */
 export interface DataSnapshot {
-  profiles: PlayerProfile[];
   sessions: StoredSession[];
-  world: WorldState | null;
   settings: Partial<Settings>;
 }
 

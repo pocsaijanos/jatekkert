@@ -1,12 +1,11 @@
-import { PlayerProfile, StoredSession } from '../domain/model';
-import { initialWorld } from '../domain/world/world.logic';
+import Dexie from 'dexie';
+import { DataSnapshot } from '../domain/repositories';
+import { pathRound, statueRound } from '../domain/testing/results';
 import { JatekkertDb } from './db';
 import {
-  DexieProfileRepository,
   DexieSessionRepository,
   DexieSettingsRepository,
   DexieSnapshotStore,
-  DexieWorldRepository,
 } from './dexie-repositories';
 
 let n = 0;
@@ -22,93 +21,73 @@ afterEach(async () => {
   await db.delete();
 });
 
-const profile = (id: string, ageBand: PlayerProfile['ageBand'] = 'preschool'): PlayerProfile => ({
-  id,
-  avatar: 'bear',
-  color: '#9cc3e6',
-  ageBand,
-  createdAt: '2026-12-20T10:00:00.000Z',
-});
-
-const session = (
-  playerId: string,
-  startedAt: string,
-  gameId: StoredSession['gameId'] = 'statue',
-): StoredSession => ({
-  gameId,
-  playerId,
-  startedAt,
-  durationMs: 1000,
-  level: 1,
-  completed: true,
-  levelUp: false,
-});
+const at = (time: string) => `2026-12-20T${time}:00Z`;
 
 describe('JatekkertDb', () => {
   it('a DB neve jatekkert- prefixet kap (közös origin)', () => {
     expect(new JatekkertDb().name).toBe('jatekkert-v1');
   });
+
+  it('v1 → v2: a körök és a beállítások megmaradnak, a profil és a kert törlődik', async () => {
+    const name = `jatekkert-migration-${n++}`;
+    const v1 = new Dexie(name);
+    v1.version(1).stores({
+      profiles: 'id',
+      sessions: '++id, playerId, gameId, startedAt, [playerId+gameId+startedAt]',
+      world: 'key',
+      settings: 'key',
+    });
+    await v1.open();
+    const old = { ...statueRound({ level: 3 }), playerId: 'boy' };
+    await v1.table('profiles').add({ id: 'boy' });
+    await v1.table('world').add({ key: 'state', value: {} });
+    await v1.table('settings').add({ key: 'sessionLimitMin', value: 15 });
+    await v1
+      .table('sessions')
+      .bulkAdd([
+        old,
+        { ...old, gameId: 'peek-feed', reveals: 12, hints: 1 },
+        { ...old, gameId: 'peek-feed' },
+        { ...old, gameId: 'playground' },
+      ]);
+    v1.close();
+
+    const v2 = new JatekkertDb(name);
+    await v2.open();
+    expect(v2.tables.map((t) => t.name).sort()).toEqual(['sessions', 'settings']);
+    const repo = new DexieSessionRepository(v2);
+    expect(await repo.history('statue')).toEqual([{ ...statueRound({ level: 3 }), id: 1 }]);
+    expect(await repo.history('peek-reveal')).toHaveLength(1);
+    expect(await repo.history('peek-respond')).toHaveLength(1);
+    expect(await v2.sessions.count()).toBe(3);
+    expect(await new DexieSettingsRepository(v2).get('sessionLimitMin')).toBe(15);
+    v2.close();
+    await v2.delete();
+  });
 });
 
 describe('DexieSessionRepository', () => {
-  it('add() azonosítót ad, history() időrendben és játékosra/játékra szűrve ad vissza', async () => {
+  it('history() a játék legutóbbi N köre, időrendben', async () => {
     const repo = new DexieSessionRepository(db);
-    const id = await repo.add(session('boy', '2026-12-20T10:02:00Z'));
-    await repo.add(session('boy', '2026-12-20T10:01:00Z'));
-    await repo.add(session('girl', '2026-12-20T10:00:00Z'));
-    await repo.add(session('boy', '2026-12-20T10:03:00Z', 'peek-feed'));
-
-    expect(id).toBeGreaterThan(0);
-    const h = await repo.history('boy', 'statue');
-    expect(h.map((s) => s.startedAt)).toEqual(['2026-12-20T10:01:00Z', '2026-12-20T10:02:00Z']);
-  });
-
-  it('history(limit) a legutóbbi N kört adja, időrendben', async () => {
-    const repo = new DexieSessionRepository(db);
-    for (let i = 0; i < 5; i++) await repo.add(session('boy', `2026-12-20T10:0${i}:00Z`));
-    const h = await repo.history('boy', 'statue', 2);
-    expect(h.map((s) => s.startedAt)).toEqual(['2026-12-20T10:03:00Z', '2026-12-20T10:04:00Z']);
+    await repo.addAll(['10:02', '10:00', '10:01'].map((t) => statueRound({ startedAt: at(t) })));
+    await repo.addAll([pathRound({ startedAt: at('10:03') })]);
+    expect((await repo.history('statue')).map((s) => s.startedAt)).toEqual(
+      ['10:00', '10:01', '10:02'].map(at),
+    );
+    expect((await repo.history('statue', 2)).map((s) => s.startedAt)).toEqual(
+      ['10:01', '10:02'].map(at),
+    );
   });
 
   it('since() az adott időpont óta indult köröket adja, időrendben', async () => {
     const repo = new DexieSessionRepository(db);
-    await repo.add(session('boy', '2026-12-19T23:59:00Z'));
-    await repo.add(session('girl', '2026-12-20T09:00:00Z', 'peek-feed'));
-    await repo.add(session('boy', '2026-12-20T08:00:00Z'));
-    const s = await repo.since('2026-12-20T00:00:00Z');
-    expect(s.map((x) => x.startedAt)).toEqual(['2026-12-20T08:00:00Z', '2026-12-20T09:00:00Z']);
-  });
-
-  it('a megadott id-t figyelmen kívül hagyja (az id a DB-é)', async () => {
-    const repo = new DexieSessionRepository(db);
-    const a = await repo.add({ ...session('boy', 'x'), id: 999 });
-    expect(a).not.toBe(999);
-  });
-});
-
-describe('DexieProfileRepository', () => {
-  it('put/list, és a törlés a profil köreit is viszi', async () => {
-    const profiles = new DexieProfileRepository(db);
-    const sessions = new DexieSessionRepository(db);
-    await profiles.put(profile('boy'));
-    await profiles.put(profile('girl', 'toddler'));
-    await sessions.add(session('boy', '2026-12-20T10:00:00Z'));
-    await sessions.add(session('girl', '2026-12-20T10:00:00Z'));
-
-    await profiles.remove('boy');
-
-    expect((await profiles.list()).map((p) => p.id)).toEqual(['girl']);
-    expect(await sessions.history('boy', 'statue')).toEqual([]);
-    expect(await sessions.history('girl', 'statue')).toHaveLength(1);
-  });
-});
-
-describe('DexieWorldRepository', () => {
-  it('üres DB-n null, mentés után visszaolvasható', async () => {
-    const repo = new DexieWorldRepository(db);
-    expect(await repo.load()).toBeNull();
-    await repo.save(initialWorld());
-    expect(await repo.load()).toEqual(initialWorld());
+    await repo.addAll([
+      statueRound({ startedAt: '2026-12-19T23:59:00Z' }),
+      pathRound({ startedAt: at('09:00') }),
+      statueRound({ startedAt: at('08:00') }),
+    ]);
+    const s = await repo.since(at('00:00'));
+    expect(s.map((x) => x.startedAt)).toEqual([at('08:00'), at('09:00')]);
   });
 });
 
@@ -122,37 +101,27 @@ describe('DexieSettingsRepository', () => {
 });
 
 describe('DexieSnapshotStore', () => {
-  it('readAll → replaceAll körút: minden adat és session-id megmarad', async () => {
+  it('readAll → replaceAll körút', async () => {
     const store = new DexieSnapshotStore(db);
-    await new DexieProfileRepository(db).put(profile('boy'));
-    const sid = await new DexieSessionRepository(db).add(session('boy', '2026-12-20T10:00:00Z'));
-    await new DexieWorldRepository(db).save(initialWorld());
+    await new DexieSessionRepository(db).addAll([statueRound()]);
     await new DexieSettingsRepository(db).set('sessionLimitMin', 10);
-
     const snap = await store.readAll();
-    await store.replaceAll({ profiles: [], sessions: [], world: null, settings: {} });
-    expect((await store.readAll()).profiles).toEqual([]);
-
+    await store.replaceAll({ sessions: [], settings: {} });
+    expect(await store.readAll()).toEqual({ sessions: [], settings: {} });
     await store.replaceAll(snap);
-    const back = await store.readAll();
-    expect(back).toEqual(snap);
-    expect(back.sessions[0]!.id).toBe(sid);
-    expect(back.settings).toEqual({ sessionLimitMin: 10 });
+    expect(await store.readAll()).toEqual(snap);
   });
 
   it('ha a felülírás közben hiba van, semmi nem változik (tranzakció)', async () => {
     const store = new DexieSnapshotStore(db);
-    await new DexieProfileRepository(db).put(profile('boy'));
+    await new DexieSessionRepository(db).addAll([statueRound()]);
     const before = await store.readAll();
-
+    // A függvény nem klónozható az IndexedDB-be: a már törölt tábla után bukik el.
     const broken = {
-      profiles: [{ ...profile('x'), id: undefined as unknown as string }],
-      sessions: [],
-      world: null,
+      sessions: [{ ...statueRound(), rossz: () => undefined }],
       settings: {},
-    };
+    } as unknown as DataSnapshot;
     await expect(store.replaceAll(broken)).rejects.toThrow();
-
     expect(await store.readAll()).toEqual(before);
   });
 });

@@ -34,19 +34,19 @@ import {
       (contextmenu)="$event.preventDefault()"
     >
       <svg viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r="21" fill="none" stroke="#d9d4c7" stroke-width="3" />
+        <circle cx="24" cy="24" r="21" fill="none" stroke="var(--jk-line)" stroke-width="3" />
         <circle
           class="ring"
           cx="24"
           cy="24"
           r="21"
           fill="none"
-          stroke="#7fa56b"
+          stroke="var(--jk-honey)"
           stroke-width="3"
           pathLength="1"
           [style.animation-duration.ms]="holdMs"
         />
-        <circle cx="24" cy="24" r="9" fill="none" stroke="#8b8678" stroke-width="5" />
+        <circle cx="24" cy="24" r="9" fill="none" stroke="var(--jk-cream)" stroke-width="5" />
         @for (a of teeth; track a) {
           <rect
             x="21.5"
@@ -54,7 +54,7 @@ import {
             width="5"
             height="7"
             rx="1.5"
-            fill="#8b8678"
+            fill="var(--jk-cream)"
             [attr.transform]="'rotate(' + a + ' 24 24)'"
           />
         }
@@ -89,7 +89,6 @@ import {
       padding: 6px;
       border: 0;
       background: none;
-      opacity: 0.7;
       touch-action: none;
       -webkit-touch-callout: none;
       user-select: none;
@@ -113,22 +112,22 @@ import {
       inset: 0;
       display: grid;
       place-items: center;
-      background: rgb(61 74 58 / 0.35);
+      background: rgb(23 64 77 / 0.75);
       z-index: 10;
     }
     .card {
-      background: #fffdf8;
+      background: var(--jk-cream);
       border-radius: 20px;
       padding: 24px 28px;
       min-width: 300px;
       font-size: 20px;
-      color: #3d4a3a;
+      color: var(--jk-ink);
     }
     input {
       font-size: 28px;
       width: 100%;
       padding: 8px 12px;
-      border: 2px solid #d9d4c7;
+      border: 2px solid var(--jk-line);
       border-radius: 12px;
       box-sizing: border-box;
     }
@@ -152,11 +151,12 @@ import {
       padding: 10px 18px;
       border-radius: 12px;
       border: 0;
-      background: #e8e3d6;
+      background: var(--jk-cream-shade);
+      color: var(--jk-ink);
     }
     .actions button[type='submit'] {
-      background: #7fa56b;
-      color: white;
+      background: var(--jk-action);
+      color: var(--jk-cream);
     }
   `,
 })

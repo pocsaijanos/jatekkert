@@ -1,11 +1,13 @@
 import { EventBus } from '../../core/event-bus';
+import { RoundTiming } from '../model';
 import { PathLevel, PathMetrics, PathResult, PathShape, PathTrace } from './path.types';
 
 export type PathPhase = 'intro' | 'tracing' | 'arrived' | 'outro' | 'done';
 
 export const PATH_INTRO_MS = 4000;
 export const PATH_ARRIVE_MS = 1600;
-export const PATH_OUTRO_MS = 2500;
+/** A záró jelenet (előjön a katica családja) ideje. */
+export const PATH_OUTRO_MS = 5000;
 /** Ennyi tétlenség után a kéz újra megmutatja, mit kell csinálni (utasítás szöveg helyett). */
 export const PATH_HINT_AFTER_MS = 6000;
 
@@ -90,12 +92,10 @@ export class PathRound {
     else this.enter('arrived', this.opts.arriveMs ?? PATH_ARRIVE_MS);
   }
 
-  result(playerId: string, startedAt: string, durationMs: number): PathResult {
+  result(timing: RoundTiming): PathResult {
     return {
       gameId: 'path',
-      playerId,
-      startedAt,
-      durationMs,
+      ...timing,
       level: this.level.level,
       completed: this.phaseName === 'done' || this.phaseName === 'outro',
       levelUp: false,

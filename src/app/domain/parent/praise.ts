@@ -1,53 +1,53 @@
-import { SessionResult } from '../model';
+import { GameId } from '../model';
+import { GameResult, ResultOf } from '../results';
+import { StatueMetrics } from '../statue/statue.types';
 
 /**
- * Egy mondat a szülőnek, amivel a gyereket dicsérni lehet. Pontszám, százalék és összehasonlítás
- * nincs benne: a mondat azt nevezi meg, amit a gyerek ma jól csinált (a kivárás, a figyelem, a
- * segítés), mert a konkrét, erőfeszítésre utaló dicséret a hasznos. Nincs „rossz” változat:
- * gyengébb körnél is a ténylegesen meglévő erősséget emeli ki.
+ * Játékonként egy mondat, amivel a szülő dicsérni tud. Pontszám és százalék nincs benne: azt nevezi
+ * meg, amit a gyerek ma jól csinált, mert a konkrét, erőfeszítésre utaló dicséret a hasznos. „Rossz”
+ * változat nincs: gyengébb körnél is a ténylegesen meglévő erősséget emeli ki.
  */
-type Stored = SessionResult & Record<string, unknown>;
-
-const num = (s: Stored, key: string): number | undefined =>
-  typeof s[key] === 'number' ? (s[key] as number) : undefined;
-
-export function praiseFor(sessions: readonly SessionResult[]): string {
-  const done = (sessions as readonly Stored[]).filter((s) => s.completed);
-  if (!done.length) return 'Ma még nem játszott. Holnap is szívesen várja a kert.';
-
-  const statue = done.filter((s) => s.gameId === 'statue');
-  const path = done.filter((s) => s.gameId === 'path');
-  const peek = done.filter((s) => s.gameId === 'peek-feed');
-  const leveledUp = done.some((s) => s.levelUp);
-  const reveals = peek.reduce((sum, s) => sum + (num(s, 'reveals') ?? 0), 0);
-  const responder = peek.filter((s) => num(s, 'falseAlarmRate') !== undefined);
-  const inhibition = [...statue, ...responder];
-  const fa = inhibition.map((s) => num(s, 'falseAlarmRate')).filter((x) => x !== undefined);
-  const goHit = inhibition.map((s) => num(s, 'goHitRate')).filter((x) => x !== undefined);
-  const switched = statue.some((s) => num(s, 'postSwitchAccuracy') !== undefined);
-
-  if (leveledUp)
-    return 'Ma egyre ügyesebb volt: türelmesen kivárta, amikor kellett, és gyors volt, amikor lehetett.';
-  if (switched && fa.length && avg(fa) <= 0.25)
-    return 'Ügyesen észrevette, amikor megfordult a szabály, és ahhoz igazodott.';
-  if (fa.length && avg(fa) <= 0.2)
-    return 'Szépen kivárta az álmos állatoknál: nem koppintott rájuk.';
-  if (goHit.length && avg(goHit) >= 0.8)
-    return 'Figyelmesen megetette az éhes állatokat, egyet sem hagyott ki.';
-  if (path.length && !inhibition.length) {
-    const dev = path.map((s) => num(s, 'meanDeviation')).filter((x) => x !== undefined);
-    return dev.length && avg(dev) <= 0.5
-      ? 'Óvatosan, az ösvényen maradva vezette haza a katicát.'
-      : 'Kitartóan hazavezette a katicát, akkor is, amikor megállt.';
-  }
-  if (reveals > 0)
-    return reveals >= 10
-      ? 'Egymás után hívta elő az állatokat a bokorból, és vigyázott a testvérére is.'
-      : 'Előhívta az állatokat a bokorból a testvérének: jól segített.';
-  if (inhibition.length) return 'Végigjátszotta a kört, és figyelt az állatokra.';
-  return 'Végigjátszotta a kört.';
+export interface Praise {
+  readonly gameId: GameId;
+  readonly text: string;
 }
 
-function avg(xs: readonly number[]): number {
-  return xs.reduce((a, b) => a + b, 0) / xs.length;
+const avg = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/** A kivárás és a figyelem dicsérete; a Szobor és a közös játék válaszoló szerepe is ezt használja. */
+function inhibition(rounds: readonly StatueMetrics[]): string {
+  if (avg(rounds.map((r) => r.falseAlarmRate)) <= 0.2)
+    return 'Szépen kivárta az álmos állatoknál: nem koppintott rájuk.';
+  if (avg(rounds.map((r) => r.goHitRate)) >= 0.8)
+    return 'Figyelmesen megetette az éhes állatokat, alig hagyott ki egyet.';
+  return 'Végigjátszotta a kört, és figyelt az állatokra.';
+}
+
+const PRAISE: { readonly [G in GameId]: (rounds: readonly ResultOf<G>[]) => string } = {
+  statue: (rounds) => {
+    if (rounds.some((r) => r.levelUp))
+      return 'Egyre ügyesebb: türelmesen kivárta, amikor kellett, és gyors volt, amikor lehetett.';
+    if (rounds.some((r) => (r.postSwitchAccuracy ?? 0) >= 0.75))
+      return 'Ügyesen észrevette, amikor megfordult a szabály, és ahhoz igazodott.';
+    return inhibition(rounds);
+  },
+  path: (rounds) => {
+    if (rounds.some((r) => r.levelUp))
+      return 'Egyre biztosabb a keze: már nehezebb ösvényen is hazavezeti a katicát.';
+    return avg(rounds.map((r) => r.meanDeviation)) <= 0.5
+      ? 'Óvatosan, az ösvényen maradva vezette haza a katicát.'
+      : 'Kitartóan hazavezette a katicát, akkor is, amikor megállt.';
+  },
+  'peek-reveal': () => 'Egymás után hívta elő az állatokat a bokorból a testvérének: jól segített.',
+  'peek-respond': inhibition,
+};
+
+/** A ma befejezett játékok dicsérő mondatai, a játékok állandó sorrendjében. */
+export function praises(sessions: readonly GameResult[]): Praise[] {
+  const done = sessions.filter((s) => s.completed);
+  const of = <G extends GameId>(gameId: G): Praise[] => {
+    const rounds = done.filter((s): s is ResultOf<G> => s.gameId === gameId);
+    return rounds.length ? [{ gameId, text: PRAISE[gameId](rounds) }] : [];
+  };
+  return (Object.keys(PRAISE) as GameId[]).flatMap((id) => of(id));
 }

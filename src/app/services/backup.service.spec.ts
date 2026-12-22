@@ -2,21 +2,12 @@ import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SOUND_SERVICE } from '../core/sound/sound.service';
 import { MemoryStore, provideMemoryData } from '../data/testing/memory-repositories';
-import { initialWorld } from '../domain/world/world.logic';
+import { statueRound } from '../domain/testing/results';
 import { BackupService } from './backup.service';
-import { ProfileService } from './profile.service';
-import { WorldService } from './world.service';
 
 function setup(navigator: Partial<Navigator> = {}) {
   const store = new MemoryStore();
-  store.profiles.set('boy', {
-    id: 'boy',
-    avatar: 'bear',
-    color: '#9cc3e6',
-    ageBand: 'preschool',
-    createdAt: '2026-12-20T10:00:00Z',
-  });
-  store.world = initialWorld();
+  store.sessions = [{ ...statueRound(), id: 1 }];
   const doc = document.implementation.createHTMLDocument();
   Object.defineProperty(doc, 'defaultView', { value: { navigator } });
   TestBed.configureTestingModule({
@@ -28,8 +19,6 @@ function setup(navigator: Partial<Navigator> = {}) {
   });
   return {
     svc: TestBed.inject(BackupService),
-    profiles: TestBed.inject(ProfileService),
-    world: TestBed.inject(WorldService),
     store,
     doc,
   };
@@ -37,30 +26,22 @@ function setup(navigator: Partial<Navigator> = {}) {
 
 describe('BackupService', () => {
   it('az export fájl dátumozott nevű, és visszaimportálható', async () => {
-    const { svc, store, profiles } = setup();
+    const { svc, store } = setup();
     const file = await svc.exportFile(new Date('2026-12-20T12:00:00Z'));
     expect(file.name).toBe('jatekkert-mentes-2026-12-20.json');
 
-    store.profiles.clear();
+    store.sessions = [];
     expect(await svc.importFile(file)).toEqual({ ok: true });
-    expect([...store.profiles.keys()]).toEqual(['boy']);
-    expect(profiles.profiles().map((p) => p.id)).toEqual(['boy']);
+    expect(store.sessions).toEqual([{ ...statueRound(), id: 1 }]);
   });
 
   it('hibás fájlnál semmi nem változik', async () => {
     const { svc, store } = setup();
     const spy = vi.spyOn(store, 'replaceAll');
-    const r = await svc.importText('{"app":"jatekkert","schemaVersion":1}');
+    const r = await svc.importText('{"app":"jatekkert","schemaVersion":2}');
     expect(r.ok).toBe(false);
     expect(spy).not.toHaveBeenCalled();
-    expect([...store.profiles.keys()]).toEqual(['boy']);
-  });
-
-  it('import után a világ is újratöltődik', async () => {
-    const { svc, world } = setup();
-    const file = await svc.exportFile();
-    await svc.importFile(file);
-    expect(world.state()).toEqual(initialWorld());
+    expect(store.sessions).toHaveLength(1);
   });
 
   it('iPad: a megosztási lapot használja', async () => {

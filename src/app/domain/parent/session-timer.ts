@@ -1,4 +1,5 @@
 import type { Clock } from '../../core/clock';
+import { SessionResult } from '../model';
 
 export const DEFAULT_SESSION_LIMIT_MIN = 10;
 /** Ennyi háttérben töltött idő után a következő megnyitás új alkalom (pl. másnap reggel). */
@@ -59,7 +60,15 @@ export function startOfLocalDay(now: Date): string {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
 }
 
-/** Összes játékidő percben (kerekítve), körönként számolva. */
-export function playedMinutes(sessions: readonly { readonly durationMs: number }[]): number {
-  return Math.round(sessions.reduce((sum, s) => sum + Math.max(0, s.durationMs), 0) / 60_000);
+/**
+ * Összes játékidő percben (kerekítve). A közös kör két eredményt ment ugyanarról az időről, ezért a
+ * válaszoló szerepé nem számít bele.
+ */
+export function playedMinutes(
+  sessions: readonly Pick<SessionResult, 'gameId' | 'durationMs'>[],
+): number {
+  const ms = sessions
+    .filter((s) => s.gameId !== 'peek-respond')
+    .reduce((sum, s) => sum + Math.max(0, s.durationMs), 0);
+  return Math.round(ms / 60_000);
 }

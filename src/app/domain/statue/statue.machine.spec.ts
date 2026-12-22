@@ -5,6 +5,7 @@ import { STATUE_LEVELS } from './statue.types';
 import { EMERGE_MS, FeedbackKind } from './trial-runner';
 
 const FRAME = 16;
+const TIMING = { startedAt: '2026-12-20T10:00:00Z', durationMs: 90_000 };
 
 function setup(level = 1, showIntro = false, trialCount = 20) {
   const clock = new FakeClock(1000);
@@ -53,7 +54,7 @@ describe('StatueMachine', () => {
     s.m.start();
     playPerfect(s);
     expect(s.phases).toEqual(['trials', 'outro', 'done']);
-    const r = s.m.result('boy');
+    const r = s.m.result(TIMING);
     expect(r.trials).toHaveLength(20);
     expect(r.completed).toBe(true);
     expect(r.accuracy).toBe(1);
@@ -134,11 +135,18 @@ describe('StatueMachine', () => {
     s.m.start();
     s.until(() => s.m.trialStep === 'visible');
     const first = s.views[0]!;
-    s.m.pause();
+    expect(s.m.pause()).toBe(true);
     expect(s.m.trialStep).toBe('idle');
     s.until(() => s.views.length === 2);
     expect(s.views[1]).toMatchObject({ index: first.index, stimulus: first.stimulus });
     expect(s.m.trials).toEqual([]);
+  });
+
+  it('szünet a bemutató alatt: nincs mit megszakítani (a jelenet onnan folytatódik)', () => {
+    const s = setup(1, true);
+    s.m.start();
+    s.step(1000);
+    expect(s.m.pause()).toBe(false);
   });
 
   it('szabálycsere (5. szint): félidőben ruleSwitch → 2 gyakorló B próba → folytatás B szabállyal', () => {
@@ -151,7 +159,7 @@ describe('StatueMachine', () => {
       ['B', 'go'],
       ['B', 'nogo'],
     ]);
-    const r = s.m.result('boy');
+    const r = s.m.result(TIMING);
     expect(r.trials.filter((t) => t.ruleSet === 'B')).toHaveLength(10);
     expect(r.postSwitchAccuracy).toBe(1);
   });
@@ -168,6 +176,6 @@ describe('StatueMachine', () => {
     const s = setup();
     s.m.start();
     s.until(() => s.m.trials.length === 2);
-    expect(s.m.result('boy').completed).toBe(false);
+    expect(s.m.result(TIMING).completed).toBe(false);
   });
 });

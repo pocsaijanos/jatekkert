@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../../core/clock';
 import { SeededRng } from '../../core/rng';
-import { SessionResult } from '../model';
+import { PathResult } from '../path/path.types';
+import { GameResult } from '../results';
+import { StatueResult } from '../statue/statue.types';
 import { checkGate, createGateQuestion } from './parent-gate';
-import { praiseFor } from './praise';
+import { praises } from './praise';
 import { IDLE_RESET_MS, SessionTimer, playedMinutes, startOfLocalDay } from './session-timer';
 
 describe('SessionTimer', () => {
@@ -63,8 +65,22 @@ describe('napi idő', () => {
   });
 
   it('playedMinutes összead és kerekít', () => {
-    expect(playedMinutes([{ durationMs: 90_000 }, { durationMs: 60_000 }])).toBe(3);
+    expect(
+      playedMinutes([
+        { gameId: 'statue', durationMs: 90_000 },
+        { gameId: 'path', durationMs: 60_000 },
+      ]),
+    ).toBe(3);
     expect(playedMinutes([])).toBe(0);
+  });
+
+  it('a közös kör ideje egyszer számít, pedig két eredményt ment', () => {
+    expect(
+      playedMinutes([
+        { gameId: 'peek-reveal', durationMs: 120_000 },
+        { gameId: 'peek-respond', durationMs: 120_000 },
+      ]),
+    ).toBe(2);
   });
 });
 
@@ -89,43 +105,50 @@ describe('szülői kapu', () => {
   });
 });
 
-describe('praiseFor', () => {
-  const base: SessionResult = {
+describe('praises', () => {
+  const base = { startedAt: '2026-12-20T10:00:00Z', durationMs: 1, level: 1, completed: true };
+  const statue = (o: Partial<StatueResult> = {}): StatueResult => ({
+    ...base,
     gameId: 'statue',
-    playerId: 'p',
-    startedAt: '2026-12-20T10:00:00Z',
-    durationMs: 100_000,
-    level: 1,
-    completed: true,
     levelUp: false,
-  };
-  const r = (o: Record<string, unknown>) => ({ ...base, ...o }) as SessionResult;
+    trials: [],
+    accuracy: 0.8,
+    goHitRate: 0.5,
+    falseAlarmRate: 0.5,
+    medianRtMs: 500,
+    ...o,
+  });
+  const path = (o: Partial<PathResult> = {}): PathResult => ({
+    ...base,
+    gameId: 'path',
+    levelUp: false,
+    traces: [],
+    meanDeviation: 0.3,
+    stops: 0,
+    reversals: 0,
+    ...o,
+  });
+  const text = (...s: GameResult[]) => praises(s)[0]?.text;
 
-  it('játék nélkül barátságos mondat', () => {
-    expect(praiseFor([])).toMatch(/Holnap/);
-    expect(praiseFor([r({ completed: false })])).toMatch(/Holnap/);
+  it('befejezett kör nélkül nincs mondat', () => {
+    expect(praises([])).toEqual([]);
+    expect(praises([statue({ completed: false })])).toEqual([]);
   });
 
-  it('szintlépésnél a fejlődést emeli ki', () => {
-    expect(praiseFor([r({ levelUp: true })])).toMatch(/ügyesebb/);
+  it('játékonként egy mondat', () => {
+    expect(praises([path(), statue(), statue()]).map((p) => p.gameId)).toEqual(['statue', 'path']);
   });
 
-  it('kevés téves koppintásnál a kivárást', () => {
-    expect(praiseFor([r({ falseAlarmRate: 0.1, goHitRate: 0.5 })])).toMatch(/kivárta/);
+  it('a szintlépés dicsérete a játékról szól', () => {
+    expect(text(statue({ levelUp: true }))).toMatch(/kivárta/);
+    expect(text(path({ levelUp: true }))).toMatch(/katicát/);
   });
 
-  it('sok téves koppintásnál is talál erősséget, nem negatív', () => {
-    const s = praiseFor([r({ falseAlarmRate: 0.6, goHitRate: 0.9 })]);
-    expect(s).toMatch(/éhes/);
-    expect(s).not.toMatch(/nem sikerült|rossz|hib/i);
-  });
-
-  it('Útvonalnál a pontos vagy a kitartó vezetést', () => {
-    expect(praiseFor([r({ gameId: 'path', meanDeviation: 0.3, stops: 1 })])).toMatch(/ösvényen/);
-    expect(praiseFor([r({ gameId: 'path', meanDeviation: 0.8, stops: 6 })])).toMatch(/Kitartóan/);
-  });
-
-  it('a húgnál a segítést', () => {
-    expect(praiseFor([r({ gameId: 'peek-feed', reveals: 4, hints: 1 })])).toMatch(/segített/);
+  it('gyengébb körnél is erősséget nevez meg, nem negatív', () => {
+    expect(text(statue({ falseAlarmRate: 0.1 }))).toMatch(/kivárta/);
+    expect(text(statue({ falseAlarmRate: 0.6, goHitRate: 0.9 }))).toMatch(/éhes/);
+    expect(text(path({ meanDeviation: 0.8, stops: 6 }))).toMatch(/Kitartóan/);
+    for (const s of [statue({ falseAlarmRate: 1, goHitRate: 0 }), path({ meanDeviation: 2 })])
+      expect(text(s)).not.toMatch(/nem sikerült|rossz|hib/i);
   });
 });

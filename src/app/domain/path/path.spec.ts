@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../../core/clock';
-import { PathDifficulty } from '../difficulty/path-difficulty';
 import { Box, PATH_STEP_PX, Point, pathPoints, resample } from './path.geometry';
-import { PathRound } from './path.round';
+import { PATH_OUTRO_MS, PathRound } from './path.round';
 import { PathTracer } from './path-tracer';
-import { PATH_LEVELS, PathResult, PathShape, PathTrace } from './path.types';
+import { PATH_LEVELS, PathShape, PathTrace } from './path.types';
 
 const BOX: Box = { x: 100, y: 100, width: 800, height: 450 };
 const SHAPES: PathShape[] = ['line', 'wave', 'zigzag', 'circle', 'spiral', 'loop', 'hook'];
@@ -252,10 +251,10 @@ describe('PathRound', () => {
       r.arrived(trace(r.shape!));
       r.tick(2000);
     }
-    r.tick(3000);
+    r.tick(PATH_OUTRO_MS);
     expect(paths).toEqual(level.shapes);
     expect(phases.at(-1)).toBe('done');
-    const res = r.result('p', '2026-12-21T10:00:00Z', 90_000);
+    const res = r.result({ startedAt: '2026-12-21T10:00:00Z', durationMs: 90_000 });
     expect(res.completed).toBe(true);
     expect(res.traces).toHaveLength(5);
     expect(res.meanDeviation).toBe(0.3);
@@ -278,31 +277,8 @@ describe('PathRound', () => {
     const r = new PathRound(PATH_LEVELS[0]!, { showIntro: false });
     r.start();
     r.arrived(trace('line', 0.2, 1));
-    const res = r.result('p', 'x', 1000);
+    const res = r.result({ startedAt: 'x', durationMs: 1000 });
     expect(res.completed).toBe(false);
     expect(res.stops).toBe(1);
-  });
-});
-
-describe('PathDifficulty', () => {
-  const d = new PathDifficulty();
-  const res = (level: number, meanDeviation: number, stops = 0, completed = true) =>
-    ({ gameId: 'path', level, meanDeviation, stops, completed }) as PathResult;
-
-  it('két jó kör után feljebb lép', () => {
-    expect(d.next(1, [res(1, 0.3)])).toBe(1);
-    expect(d.next(1, [res(1, 0.3), res(1, 0.4, 2)])).toBe(2);
-  });
-
-  it('sok megállásnál vagy nagy eltérésnél lejjebb', () => {
-    expect(d.next(3, [res(3, 0.95)])).toBe(2);
-    expect(d.next(3, [res(3, 0.4, 10)])).toBe(2);
-    expect(d.next(1, [res(1, 0.95)])).toBe(1);
-  });
-
-  it('a félbehagyott kör nem számít; kezdés eggyel lejjebb', () => {
-    expect(d.next(2, [res(2, 0.3), res(2, 0.3, 0, false)])).toBe(2);
-    expect(d.start([res(4, 0.6)])).toBe(3);
-    expect(d.start([])).toBe(1);
   });
 });

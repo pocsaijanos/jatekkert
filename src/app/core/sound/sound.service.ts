@@ -5,7 +5,7 @@ import { InjectionToken } from '@angular/core';
  * A `stretch` a no-go-ra koppintás barátságos reakciója, nem „rossz” hang.
  */
 export type SoundName =
-  'tap' | 'feed' | 'sleepHum' | 'stretch' | 'peek' | 'arrive' | 'ruleSwitch' | 'reward' | 'place';
+  'tap' | 'feed' | 'sleepHum' | 'stretch' | 'peek' | 'arrive' | 'ruleSwitch' | 'reward';
 
 export interface SoundService {
   /** Felhasználói gesztusból hívandó (iOS). Hibát nem dob: hang nélkül is megy a játék. */

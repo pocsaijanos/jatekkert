@@ -1,80 +1,28 @@
-import { PlayerProfile, StoredSession } from '../model';
 import { DataSnapshot } from '../repositories';
-import { addPending, initialWorld, placePending } from '../world/world.logic';
+import { statueRound } from '../testing/results';
 import { BACKUP_SCHEMA_VERSION, parseBackup, toBackup } from './backup';
 
-const profile: PlayerProfile = {
-  id: 'boy',
-  avatar: 'bear',
-  color: '#9cc3e6',
-  ageBand: 'preschool',
-  createdAt: '2026-12-20T10:00:00Z',
-};
-const session: StoredSession = {
-  id: 1,
-  gameId: 'statue',
-  playerId: 'boy',
-  startedAt: '2026-12-20T10:00:00Z',
-  durationMs: 100,
-  level: 2,
-  completed: true,
-  levelUp: false,
-  details: { anything: true },
-};
-const world = placePending(
-  addPending(initialWorld(), {
-    id: 'r1',
-    kind: 'flower',
-    variant: 'tulip',
-    earnedBy: ['boy'],
-    earnedFrom: { gameId: 'statue', sessionId: 1 },
-  }),
-  'r1',
-  'meadow',
-  0.3,
-  0.4,
-  '2026-12-20T10:05:00Z',
-).state;
-
+const AT = '2026-12-20T11:00:00Z';
 const snapshot: DataSnapshot = {
-  profiles: [profile],
-  sessions: [session],
-  world,
+  sessions: [{ ...statueRound({ level: 2 }), id: 1 }],
   settings: { soundEnabled: true, sessionLimitMin: 10 },
 };
-const json = (o: unknown) => JSON.stringify(o);
-const valid = () => JSON.parse(json(toBackup(snapshot, '2026-12-20T11:00:00Z')));
+const valid = () => JSON.parse(JSON.stringify(toBackup(snapshot, AT)));
+const parse = (o: unknown) => parseBackup(JSON.stringify(o));
 const errorsOf = (o: unknown) => {
-  const r = parseBackup(json(o));
+  const r = parse(o);
   return r.ok ? [] : r.errors;
 };
 
 describe('toBackup / parseBackup', () => {
   it('körút: export → import ugyanazt adja vissza', () => {
-    const r = parseBackup(json(toBackup(snapshot, '2026-12-20T11:00:00Z')));
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      expect(r.backup.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
-      expect(r.backup.profiles).toEqual(snapshot.profiles);
-      expect(r.backup.sessions).toEqual(snapshot.sessions);
-      expect(r.backup.world).toEqual(snapshot.world);
-      expect(r.backup.settings).toEqual(snapshot.settings);
-    }
+    expect(parse(valid())).toEqual({ ok: true, backup: toBackup(snapshot, AT) });
   });
 
-  it('nem JSON', () => {
+  it('nem JSON, más app, újabb vagy hibás verzió', () => {
     expect(parseBackup('{nem json')).toEqual({ ok: false, errors: ['A fájl nem érvényes JSON.'] });
-  });
-
-  it('más app mentése', () => {
     expect(errorsOf({ ...valid(), app: 'masik' })).toEqual(['Ez nem Játékkert-mentés.']);
-  });
-
-  it('újabb sémaverzió: nem írjuk felül vele az adatot', () => {
     expect(errorsOf({ ...valid(), schemaVersion: 99 })[0]).toContain('újabb verzió');
-  });
-
-  it('hibás sémaverzió', () => {
     expect(errorsOf({ ...valid(), schemaVersion: '1' })).toEqual([
       'Hiányzó vagy hibás schemaVersion.',
     ]);
@@ -82,47 +30,59 @@ describe('toBackup / parseBackup', () => {
 
   it('útvonalas hibaüzenetek, nem áll meg az elsőnél', () => {
     const b = valid();
-    b.profiles[0].avatar = 'dragon';
     b.sessions[0].durationMs = -5;
-    b.world.items[0].x = 2;
+    b.sessions[0].gameId = 'sakk';
     expect(errorsOf(b)).toEqual([
-      'profiles[0].avatar: ismeretlen érték (dragon)',
+      'sessions[0].gameId: ismeretlen érték (sakk)',
       'sessions[0].durationMs: tartományon kívül (-5)',
-      'world.items[0].x: tartományon kívül (2)',
     ]);
   });
 
-  it('gazdátlan kör (nincs hozzá profil)', () => {
+  it('hiányzó settings elfogadott, ismeretlen kulcsot nem vesz át', () => {
     const b = valid();
-    b.sessions[0].playerId = 'ismeretlen';
-    expect(errorsOf(b)).toEqual(['sessions[0].playerId: nincs ilyen profil']);
-  });
-
-  it('ismétlődő profil-id', () => {
-    const b = valid();
-    b.profiles.push(b.profiles[0]);
-    expect(errorsOf(b)).toContain('profiles: ismétlődő id');
-  });
-
-  it('ismeretlen zóna a világban', () => {
-    const b = valid();
-    b.world.unlockedZones = ['meadow', 'mars'];
-    expect(errorsOf(b)).toContain('world.unlockedZones: ismert zónák kellenek, legalább egy');
-  });
-
-  it('üres világ (null) és hiányzó settings elfogadott', () => {
-    const b = valid();
-    b.world = null;
     delete b.settings;
-    const r = parseBackup(json(b));
-    expect(r.ok && r.backup.world).toBeNull();
-    expect(r.ok && r.backup.settings).toEqual({});
+    expect(parse(b)).toMatchObject({ ok: true, backup: { settings: {} } });
+    const r = parse({ ...valid(), settings: { sessionLimitMin: 15, hacker: true } });
+    expect(r.ok && r.backup.settings).toEqual({ sessionLimitMin: 15 });
+  });
+});
+
+describe('v1-es mentés (profilokkal és kerttel)', () => {
+  const v1 = (sessions: unknown) => ({
+    app: 'jatekkert',
+    schemaVersion: 1,
+    exportedAt: AT,
+    profiles: [{ id: 'boy', avatar: 'bear' }],
+    world: { schemaVersion: 1, items: [] },
+    settings: { soundEnabled: false },
+    sessions,
+  });
+  const old = { ...statueRound(), playerId: 'boy' };
+
+  it('a körök és a beállítások megmaradnak, a profil és a kert kimarad', () => {
+    const r = parse(
+      v1([
+        { ...old, id: 1 },
+        { ...old, id: 2, gameId: 'peek-feed', reveals: 12, hints: 0 },
+        { ...old, id: 3, gameId: 'peek-feed' },
+        { ...old, id: 4, gameId: 'playground' },
+      ]),
+    );
+    if (!r.ok) throw new Error(r.errors.join());
+    expect(r.backup.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(r.backup.sessions.map((s) => [s.id, s.gameId])).toEqual([
+      [1, 'statue'],
+      [2, 'peek-reveal'],
+      [3, 'peek-respond'],
+    ]);
+    expect(r.backup.sessions[0]).not.toHaveProperty('playerId');
+    expect(r.backup.settings).toEqual({ soundEnabled: false });
+    expect(r.backup).not.toHaveProperty('profiles');
+    expect(r.backup).not.toHaveProperty('world');
   });
 
-  it('ismeretlen beállítás-kulcsot nem vesz át', () => {
-    const b = valid();
-    b.settings.hacker = true;
-    const r = parseBackup(json(b));
-    expect(r.ok && r.backup.settings).toEqual({ soundEnabled: true, sessionLimitMin: 10 });
+  it('hibás alakú régi adatot a validátor jelez, nem a migráció borul fel', () => {
+    expect(errorsOf(v1('nem lista'))).toEqual(['sessions: lista kell']);
+    expect(errorsOf(v1([5]))).toEqual(['sessions[0]: objektum kell']);
   });
 });

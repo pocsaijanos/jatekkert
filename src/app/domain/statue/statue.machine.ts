@@ -1,6 +1,7 @@
 import type { Clock } from '../../core/clock';
 import { EventBus } from '../../core/event-bus';
 import type { Rng } from '../../core/rng';
+import { RoundTiming } from '../model';
 import { statueMetrics } from './statue.metrics';
 import { StatueTrialPlan, bushCountFor, generateStatueTrials, isiFor } from './statue.sequence';
 import { StatueLevel, StatueResult, StatueTrial } from './statue.types';
@@ -44,7 +45,8 @@ export interface StatueMachineOptions {
 
 export const INTRO_MS = 6000;
 export const RULE_SWITCH_MS = 4500;
-export const OUTRO_MS = 2500;
+/** A záró jelenet (az állatok közös tánca) ideje. */
+export const OUTRO_MS = 5000;
 /** Ennyi egymást követő kihagyott go után a figura megszólítja a gyereket (nem hiba). */
 export const ATTENTION_AFTER_MISSES = 3;
 const PRACTICE: readonly StatueTrialPlan['stimulus'][] = ['go', 'go', 'nogo', 'go'];
@@ -70,19 +72,15 @@ export class StatueMachine {
   private goMissRun = 0;
   private readonly runner: TrialRunner;
   private currentView: StatueTrialView | null = null;
-  private readonly startedAt: number;
-  private readonly startedIso: string;
 
   constructor(
     private readonly level: StatueLevel,
     private readonly rng: Rng,
-    private readonly clock: Clock,
+    clock: Clock,
     private readonly opts: StatueMachineOptions,
   ) {
     this.bushes = bushCountFor(level.level);
     this.plans = generateStatueTrials(level, rng, opts.trialCount);
-    this.startedAt = clock.now();
-    this.startedIso = new Date().toISOString();
     this.runner = new TrialRunner(clock, level.visibleMs, {
       step: (step) => this.events.emit('step', { step }),
       feedback: (kind) => this.events.emit('feedback', { kind, bush: this.currentView?.bush ?? 0 }),
@@ -143,8 +141,11 @@ export class StatueMachine {
     this.events.emit('emptyTap', { t });
   }
 
-  /** Háttérbe kerülés: a folyamatban lévő próba nyom nélkül megszakad, folytatáskor újra jön. */
-  pause(): void {
+  /**
+   * Háttérbe kerülés: a folyamatban lévő próba nyom nélkül megszakad, folytatáskor újra jön.
+   * Igaz, ha megszakadt próba, vagyis a jelenetnek is el kell tüntetnie az állatot.
+   */
+  pause(): boolean {
     const view = this.currentView;
     if (this.runner.step !== 'idle' && view && !this.runner.responded) {
       this.runner.abort();
@@ -153,7 +154,9 @@ export class StatueMachine {
       else this.cursor--;
       this.currentView = null;
       this.isiLeft = this.level.isiMs;
+      return true;
     }
+    return false;
   }
 
   continueAfterAttention(): void {
@@ -164,12 +167,10 @@ export class StatueMachine {
   }
 
   /** `completed`: a kör végigment. A `levelUp`-ot a hívó állítja (a nehézség az előzményekből számol). */
-  result(playerId: string, completed = this.phaseName === 'done'): StatueResult {
+  result(timing: RoundTiming, completed = this.phaseName === 'done'): StatueResult {
     return {
       gameId: 'statue',
-      playerId,
-      startedAt: this.startedIso,
-      durationMs: Math.round(this.clock.now() - this.startedAt),
+      ...timing,
       level: this.level.level,
       completed,
       levelUp: false,
