@@ -7,9 +7,9 @@
 
 ## Képernyőidő
 - A WHO szerint 2–4 évesen legfeljebb 1 óra képernyőidő naponta, ennél kevesebb a jobb.
-- Egy alkalom legfeljebb ~10 perc: bemelegítés, 2 játék, záró rituálé.
+- Egy alkalom legfeljebb ~10 perc: 2–4 kör.
 - Az alkalom idejét a lemenő nap mutatja az otthon képernyőn (szám nélkül). Alapból 10 perc, a szülői felületen 5/10/15/20 percre állítható. Csak az előtérben töltött idő számít.
-- Ha lement a nap, a futó kör végigmegy, de újat nem lehet kezdeni: az otthon képernyőn alvó állat és csak a kert marad.
+- Ha lement a nap, a futó kör végigmegy, de újat nem lehet kezdeni: az otthon képernyőn csak egy alvó maci marad.
 - A 2 évesnél felnőtt jelenléte javasolt. Az első alkalmaknál a szülő szóban magyarázza el a játékot, az app nem beszél.
 
 ## Játékok és ütemezés
@@ -38,7 +38,7 @@
 ### Egy kör
 1. Bemutató: első alkalommal vagy hosszabb szünet után. Vizuális demó: egy mutató kéz megeteti a nyuszit, a macit pedig kikerüli. Utána 4 gyakorló próba következik, amelyek nem számítanak.
 2. 20 próba.
-3. Lezárás, jutalom a `pendingRewards`-ba.
+3. Záró jelenet: a nyuszi, a süni és a maci együtt táncol.
 
 Egy próba: szünet (ISI) → előbukkanás (200 ms) → látható ablak → eltűnés (200 ms).
 
@@ -59,7 +59,8 @@ Egy próba: szünet (ISI) → előbukkanás (200 ms) → látható ablak → elt
 - `accuracy = (goHits + noGoWithheld) / totalTrials`
 - Feljebb lépés: `accuracy ≥ 0.85` és `falseAlarmRate ≤ 0.2`, két egymást követő körben.
 - Visszalépés: `accuracy < 0.6`, már egy kör után.
-- Kezdés: az utoljára elért szintnél eggyel lejjebb.
+- Kezdés: új alkalom (30 percnél hosszabb szünet) elején az elért szintnél eggyel lejjebb, alkalmon belül az elért szinten.
+- Játékonként egy közös szint van az eszközön.
 
 ### Visszajelzés
 | Esemény | Reakció |
@@ -90,7 +91,7 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 - A húg oldala mindig ok–okozat. A felfedés mozdulata fejlődhet: koppintás → söprés (`GestureProgression`).
 - A báty oldala a Szobor motorja a saját szintjén. Reakcióidő: az állat megérkezésétől.
 - **Segítés:** ha a húg 5 másodpercig nem koppint, a bokor megmozdul. A báty rámutathat. A báty hibájára a maci vicces nyújtózással reagál.
-- **Közös eredmény:** a megetetett állatok beköltöznek a közös világba (közös `reward` dallam, a két avatar összeölelkezik).
+- **Záró jelenet:** az állatok mindkét oldalon egyszerre táncolnak (közös `reward` dallam).
 
 ---
 
@@ -103,7 +104,8 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 - **Mérés:** eltérés a középvonaltól, megállások száma, idő, irány.
 - **Megvalósítva (2026-12-21):** a katicát a közelében leérintve lehet megfogni, utána az ujjat követi a középvonalon. Ha az ujj a fél útszélesség 1,5-szeresénél messzebb kerül, a katica megáll (hibajelzés nélkül, csak megtorpan), és újra meg kell fogni; a megtett út megmarad. Felül 5 levél mutatja a haladást (szám nélkül). Hazaérkezéskor `arrive` hang, a katica besétál a házba.
 - **Szintek** (`PATH_LEVELS`, hangolandók): 1: egyenes/hullám, 130 pt · 2: + cikcakk, 115 pt · 3: + kör, 100 pt · 4: + spirál, 90 pt · 5: kör, spirál, hurok, horog, 80 pt.
-- **Adaptív nehézség:** feljebb két egymást követő jó kör után (átlagos eltérés ≤ 0,5 és ≤ 3 megállás), lejjebb egy gyenge kör után (eltérés > 0,9 vagy ≥ 10 megállás); kezdés az utoljára elért szint alatt eggyel.
+- **Adaptív nehézség:** feljebb két egymást követő jó kör után (átlagos eltérés ≤ 0,5 és ≤ 3 megállás), lejjebb egy gyenge kör után (eltérés > 0,9 vagy ≥ 10 megállás); a kezdés ugyanaz, mint a Szobornál.
+- **Záró jelenet:** előjön a házból a katica családja, és együtt táncolnak.
 
 ## 4. Almaszüret (közös, 2. fázis)
 **Húg:** koppint a fára (később söpréssel rázza), és lehullik egy gyümölcs.
@@ -111,28 +113,25 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 
 - **Segítés:** a báty rámutathat vagy szólhat a húgnak, és a fa megmozdítja a megfelelő ágat.
 - Rossz kosár esetén a gyümölcs visszagurul, nincs hibahang.
-- **Közös eredmény:** gyümölcsös nő a közös világban.
+- **Záró jelenet:** a teli kosarat az állatok együtt eszik meg.
 
 ## 5. Kapunyitó (közös, backlog)
 A húg nyomva tartja a kaput (egy nagy gomb), a báty közben átvezeti a katicát. Elengedés után a kapu még 1,5 másodpercig nyitva marad.
 
 ---
 
-## Motiváció és közös világ
+## Motiváció
 - **Azonnali visszajelzés:** az állat reagál, a siker a karakteren látszik.
-- **Közös, gyarapodó világ („Játékkert”):** a Szobor és a Kukucs virágokat és állatlakókat hoz, az Útvonal és az Almaszüret ösvényeket, házakat, gyümölcsöst.
-- **Ritmus:** egy kör egy elemet ad, kiszámíthatóan. Ha egy zóna megtelik, új nyílik (tópart, domb). Az évszak a valós dátumot követi.
-- **Záró rituálé:** a gyerek **maga húzza** az új elemet arra a helyre, ahová akarja (szabad lerakás). Utána a figura körbesétál, és a gyerek megmutatja a szülőnek.
-- **Szülői felület:** pontszám helyett egy mondat, amivel dicsérni lehet.
+- **Záró jelenet a játékban:** a kör végén a játék saját szereplői ünnepelnek 5 másodpercig, aztán az app hazavisz. Nincs gyűjtés, nincs mentett jutalom. A jelenet minden végigjátszott kör után ugyanaz, a teljesítménytől nem függ.
+- **Szülői felület:** pontszám helyett játékonként egy mondat, amivel dicsérni lehet. A valódi jutalom a szülő figyelme.
 - **Tilos:** streak, véletlen jutalom, időnyomás, ranglista, „még egy kör” csábítás.
+- Profil, avatar és névválasztás nincs: a gyerek azonnal játékot választ.
 
-- **Kontraszt (WCAG 2.1 AA, 1.4.11):** minden figura és világelem sötét körvonalat kap (`INK` #3d4a3a), legalább 3:1 a háttérhez; a zónák a háttértől és egymástól is elválnak. Halvány, áttetsző fedés („köd”) helyett átlátszatlan, de barátságos szín.
-
-## Profilok
-- `ageBand: 'toddler' | 'preschool'` határozza meg, melyik szerepet és melyik játékokat kapja a gyerek.
-- Avatar- és színválasztás képpel és effekthanggal, alapértelmezett „lányos/fiús” szín nélkül.
-- Az avatar jelenik meg a gyerek oldalán, név nincs kiírva.
-- Egyéni pontszám nincs, a közös eredmény mindig közös.
+## Látvány: papírkivágás
+- Egyszínű papírrétegek egymáson, puha vetett árnyékkal. Sötét, esti táj, világos figurák: a kontrasztot a világosság adja, nem vastag körvonal.
+- WCAG 2.1 AA: a figurák legalább 3:1-re elválnak minden háttérrétegtől, a szöveg legalább 4,5:1. Ezt teszt ellenőrzi.
+- A katica piros, sötét háttéren ez kevés lenne, ezért világos papírszegélyt kap.
+- Jelentést soha nem csak szín hordoz: az éhes és az alvó állat szeme, szája és a „zzz” is más; a kész útvonal pöttye levéllé nő.
 
 ## Hang
 - Nincs beszéd és nincs narráció. Az utasítást a látvány adja, a magyarázatot az elején a szülő.

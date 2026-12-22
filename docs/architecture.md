@@ -4,72 +4,48 @@
 Statikus PWA backend nélkül. A repó `pocsaijanos/jatekkert`, így a Pages címe `https://pocsaijanos.github.io/jatekkert/`, a `base-href` értéke `/jatekkert/`. Minden adat az eszközön marad (IndexedDB). A GitHub Pages szolgálja ki, a GitHub Actions deployol.
 
 ```
-┌───────────────────────────── Angular shell ─────────────────────────────┐
-│  Routing · Profilválasztó · Szülői felület (kapu mögött) · Időkeret     │
-│  GameHostComponent (<canvas>, Pixi Application, zoneless)                │
-└───────────────┬─────────────────────────────────────────────────────────┘
-                │ GameContext (eventBus, sound, clock, input, rng)   
-┌───────────────▼──────────────┐   ┌──────────────────────────────────────┐
-│ Játékmodulok (GameModule)    │   │ CoopSession (két szerep, közös sáv)  │
-│ Statue · PeekFeed · Path ... │◄──┤ revealer ⇄ lane ⇄ responder          │
-└───────────────┬──────────────┘   └──────────────────────────────────────┘
-                │ SessionResult (játékosonként)
-┌───────────────▼─────────────────────────────────────────────────────────┐
-│ Domain szolgáltatások: DifficultyService · RewardService · WorldService │
-│ ProfileService · ScreenTimeService · BackupService                      │
-└───────────────┬─────────────────────────────────────────────────────────┘
-┌───────────────▼─────────────────────────────────────────────────────────┐
-│ Repository-k (interfész): SessionRepository · WorldRepository ·         │
-│ ProfileRepository  →  v1: Dexie/IndexedDB                               │
-└─────────────────────────────────────────────────────────────────────────┘
+shell/     Angular: útvonalak, oldalak, játékkatalógus és -gyár, szülői felület
+  │ GameModule[]                    ▲ GameResult[]
+games/     Pixi: BaseGame + PaperScene leszármazottak (statue, path, peek)
+  │                                 services/  RoundService · SettingsService · ScreenTimeService · BackupService
+domain/    tiszta TypeScript: állapotgépek, mérés, nehézség, portok, mentésformátum
+data/      a portok Dexie-adaptere (IndexedDB)
+core/      platform: Clock, Rng, EventBus, bemenet, GameHost, hang
+art/       a látvány leírása adatként: paletta, papírfigurák, táj (Pixi- és Angular-mentes)
 ```
+- A `domain/` és az `art/` nem függ keretrendszertől. A `games/` nem tud a shellről, a szolgáltatásokról és a tárolásról.
+- Új játék: eredménytípus (`domain/results.ts`, `GAME_IDS`), `BaseGame`-leszármazott, egy bejegyzés a `shell/game-catalog.ts`-ben és egy gyár a `shell/game-factory.ts`-ben. Új oldal és új útvonal nem kell.
 
 ## Fő interfészek
 ```ts
-type GameId = 'statue' | 'peek-feed' | 'path' | 'harvest' | 'gate' | 'playground'; // playground: fejlesztői játszótér
-type Skill = 'inhibition' | 'working-memory' | 'flexibility' | 'fine-motor' | 'cause-effect';
-type AgeBand = 'toddler' | 'preschool';
+type GameId = 'statue' | 'path' | 'peek-reveal' | 'peek-respond'; // a közös játék két szerepe két modul
 
 interface GameContext {
-  readonly stage: import('pixi.js').Container;
-  readonly bounds: Rect;            // az InputZone aktuális területe, átméretezéskor változik (getter)
-  readonly events: EventBus<GameEvents>;
+  readonly stage: Container;
+  readonly bounds: Rect;           // élő getter, átméretezéskor változik
   readonly sound: SoundService;
-  readonly clock: Clock;           // performance.now() wrapper, tesztben mockolható
+  readonly clock: Clock;
   readonly input: InputZone;
-  readonly rng: Rng;               // seedelhető, tesztelhető
-  readonly player: PlayerProfile;
-  onFrame(cb: (now: number, dtMs: number) => void): Unsubscribe; // szünetben nem hív, dt ≤ 100 ms
+  readonly rng: Rng;
+  onFrame(cb: (now: number, dtMs: number) => void): Unsubscribe; // szünetben nem hív, a dt korlátos
+  finish(): void;                  // a modul köre véget ért
 }
 
-interface GameModule<TLevel = unknown, TResult extends SessionResult = SessionResult> {
+interface GameModule<TResult extends GameResult = GameResult> {
   readonly id: GameId;
-  readonly skills: readonly Skill[];
-  start(ctx: GameContext, level: TLevel): void;
+  start(ctx: GameContext): void;   // a szintet és a bemutatót a konstruktor kapja
   pause(): void;
   resume(): void;
   stop(): TResult;
 }
 
-interface SessionResult {
-  gameId: GameId;
-  playerId: string;
-  startedAt: string;     // ISO
-  durationMs: number;
-  level: number;
-  completed: boolean;
-  levelUp: boolean;
-}
-
-interface DifficultyStrategy<TResult extends SessionResult> {
-  start(history: readonly TResult[]): number;               // kezdőszint egy új alkalom elején
-  next(current: number, history: readonly TResult[]): number;
-}
-
-interface GestureProgression {           // 2 évesnek: szint helyett mozdulattípus
-  next(history: readonly GestureAttempt[]): 'tap' | 'swipe' | 'drag';
-}
+interface SessionResult { gameId; startedAt; durationMs; level; completed; levelUp }
+type GameResult = StatueResult | PathResult | PeekRevealerResult | PeekResponderResult; // gameId szerint megkülönböztetve
+type ResultOf<G extends GameId> = ...;                     // history('path') → PathResult[]
 ```
+- **`BaseGame`** (`games/shared/base-game.ts`): sablonmetódus. Kezeli az időmérést és a feliratkozásokat, a játék az `onStart()`-ot és a `result(timing)`-ot írja meg.
+- **`PaperScene`** (`games/shared/paper-scene.ts`): minden jelenet alapja. Ad tájat, effektréteget, mutató kezet, `Tweener`-t és átméretezés-figyelést, valamint a közös mozdulatokat (etetés, nyújtózás, csillogás, tánc).
+- **`Tweener`:** játékidőben (dt) számol, ezért szünetben áll, és onnan folytatódik.
 
 ### Platformréteg (megvalósítva, `src/app/core/`)
 | Elem | Fájl | Megjegyzés |
@@ -87,19 +63,16 @@ interface GestureProgression {           // 2 évesnek: szint helyett mozdulatt�
 - A koordináták a `GameHost` felületén CSS-pixelek. A stage, az `InputZone` és a `bounds` ugyanabban a rendszerben van, a modul saját `Container`-e nincs eltolva.
 - A `GameHost` a `games` inputot csak induláskor olvassa. Játékot váltani a komponens újralétrehozásával lehet.
 - Közös játéknál a `GameHost` két modult kap. Mindkét modul rajza a saját zónájára van vágva (maszk), így ami kilóg (pl. átsétáló állat), nem lóg át a másik oldalra.
-- **Kör vége:** a modul a `MODULE_FINISHED` (`'module.finished'`, payload `{ playerId }`) eseményt adja le a közös buszon. Ha minden modul jelzett, a `GameHost` leállítja őket, és a `finished` outputon kiadja a `SessionResult[]`-ot. A mentés, a szintlépés és a jutalom az oldal (shell) dolga, nem a modulé.
+- **Kör vége:** a modul `ctx.finish()`-t hív. Ha minden modul jelzett, a `GameHost` leállítja őket, és a `finished` outputon kiadja a `GameResult[]`-ot. A mentés a `GamePage` és a `RoundService` dolga. A szünet-képernyő házikó gombja (`quit`) mentés nélkül visz haza.
 
 ### Shell-útvonalak
 | Útvonal | Guard | Tartalom |
 |---|---|---|
 | `/` | `standaloneGuard` | „Kezdjük!” (hang-unlock, új alkalom indul) → `/otthon` |
 | `/telepites` | `installGuideGuard` | telepítési útmutató a szülőnek (Safari-tab); standalone módban a `/`-re visz, mert az iOS az útmutató URL-jét is elmentheti indulási címként. Alul hibakereső sor: felismert `display-mode`, `navigator.standalone`, útvonal |
-| `/otthon` | `standaloneGuard`, `startedGuard` | szöveg nélküli csempék: Szobor (óvodás profilonként), Kukucs-Etetés (ha van húg és báty), Kert; lemenő nap; szülői kapu (fogaskerék) |
-| `/jatek/szobor/:playerId` | `standaloneGuard`, `startedGuard` | Szobor egy játékosnak; a végén mentés, szintlépés, jutalom → `/kert` |
-| `/jatek/kukucs` | `standaloneGuard`, `startedGuard` | Kukucs-Etetés: bal = első toddler, jobb = első preschool profil → `/kert` |
-| `/kert` | `standaloneGuard`, `startedGuard` | közös kert, záró rituálé (jutalom lerakása húzással) |
+| `/otthon` | `standaloneGuard`, `startedGuard` | játékonként egy szöveg nélküli csempe a katalógusból; lemenő nap; szülői kapu (fogaskerék) |
+| `/jatek/:slug` | `standaloneGuard`, `startedGuard`, `gameGuard` | bármelyik játék egy köre (`szobor`, `utvonal`, `kukucs`), a végén mentés → `/otthon` |
 | `/szulo` | `standaloneGuard` | szülői felület (csak a kapun át érhető el a UI-ból) |
-| `/jatszoter` | `standaloneGuard`, `startedGuard` | fejlesztői játszótér: két zóna, koppintásra virág (link a szülői felületen) |
 
 A `standaloneGuard` engedi a devet és a `?bongeszo=1` paramétert (`sessionStorage`: `jatekkert-allow-browser`), hogy a Pages-deploy asztali böngészőből is kipróbálható legyen. A `startedGuard` újratöltéskor a `/`-re visz, mert a hangot csak gesztus oldhatja fel.
 
@@ -137,7 +110,6 @@ interface StatueResult extends SessionResult {
 ```
 
 - A mérőszámokat a `statueMetrics(trials)` (`domain/statue/statue.metrics.ts`) számolja, egy helyen. Az anticipáció go-nál nem találat, no-go-nál téves riasztás. A pillangó visszatartása helyes válasz.
-- A nehézséget a `StatueDifficulty` (`domain/difficulty/`) számolja, a `DifficultyService` a tárolt előzményekből (utolsó 10 kör) hívja. A félbehagyott kör nem számít. Feljebb lépni csak az aktuális szinten elért két egymást követő jó körrel lehet.
 
 ### Állapotgép (Szobor)
 ```
@@ -151,121 +123,83 @@ Trials: ISI → Emerging(200ms) → Visible → Hiding(200ms) → next | Outro
 - `domain/path/path.geometry.ts`: `pathPoints(shape, box)` egyenletesen mintavételezett középvonalat ad (tiszta függvény, a képernyő méretéből). `nearestInWindow` csak a katica körüli ablakban keres, így a spirál és a hurok másik menetére nem lehet átugrani.
 - `PathTracer`: egy útvonal (megfogás, követés, megállás, hazaérés, mérés: eltérés, megállások, fordulások, idő). `reshape()` elforgatás után arányosan áthelyezi a katicát.
 - `PathRound`: 5 útvonal sorrendje, bemutató, hazaérkezés-szünet, kifutó, súgás 6 s tétlenség után. `PathResult` = `SessionResult` + `PathMetrics` + útvonalankénti `traces`.
-- `PathDifficulty` a `DifficultyService`-ben; jutalom: ösvény-elem a kertbe (`REWARD_RULES`).
-- Pixi: `games/path/` (`PathScene`, `PathGame`, `path.layout.ts`). Útvonal: `/jatek/utvonal/:playerId`, csempe az otthon képernyőn minden óvodás profilhoz.
+- Pixi: `games/path/` (`PathScene`, `PathGame`, `path.layout.ts`).
 
 ## Kooperatív játék
-A tervezett általános `CoopSession` helyett (egyelőre) egy konkrét, tiszta domain-objektum van: a `PeekFeedCoop` (`domain/peek/peek-feed.coop.ts`). Két `GameModule` osztozik rajta, az oldal (`PeekPage`) hozza létre és adja át mindkettőnek. Általánosítani az Almaszüretnél érdemes, amikor lesz második közös játék.
+A tervezett általános `CoopSession` helyett (egyelőre) egy konkrét, tiszta domain-objektum van: a `PeekFeedCoop` (`domain/peek/peek-feed.coop.ts`). Két `GameModule` osztozik rajta, a játékgyár (`game-factory.ts`) hozza létre és adja át mindkettőnek. Általánosítani az Almaszüretnél érdemes, amikor lesz második közös játék.
 
 ```ts
-class PeekFeedCoop {                 // 12 állat, sorrend a báty Szobor-szintjéből (pillangó és szabálycsere nélkül)
-  readonly events: EventBus<{ revealed; arrived; resolved; hint; done }>;
+class PeekFeedCoop {                 // 12 állat, sorrend a Szobor szintjéből (pillangó és szabálycsere nélkül)
+  readonly events: EventBus<{ revealed; arrived; resolved; hint; outro; done }>;
   get canReveal(): boolean;          // egyszerre egy állat van úton
-  reveal(): CoopAnimal | null;       // húg: bokor → az állat elindul a sávon
+  reveal(): CoopAnimal | null;       // bal oldal: bokor → az állat elindul a sávon
   tick(dtMs: number): void;          // sáv: LANE_MS = 2400; 5 s tétlenség → 'hint'
-  resolve(trial: StatueTrial): void; // báty: a próba lezárult
+  resolve(trial: StatueTrial): void; // jobb oldal: a próba lezárult
   get laneProgress(): number;        // 0..1, a két modul ebből rajzol (0–0,5 bal, 0,5–1 jobb)
 }
 ```
 - **Felfedő modul** (`games/peek/peek-revealer.game.ts`, bal): koppintás vagy söprés (`GestureProgression`) a bokorra; foglalt sávnál a bokor csak megrezzen. Az első felfedésig mutató kéz.
-- **Válaszoló modul** (`games/peek/peek-responder.game.ts`, jobb): az `arrived` eseményre egy `TrialRunner`-próba indul (a Szoboré), a látható ablak a báty szintjének `visibleMs` + 500 ms. A reakcióidő a megérkezéstől számít. Ez a modul hajtja a sávot (`coop.tick`), hogy képkockánként pontosan egyszer lépjen.
-- **`GestureProgression`:** 5 egymást követő befejezett koppintásos kör után söprés; ha egy söpréses körben legalább 3 segítség kellett, csendben visszavált koppintásra. A `SessionResult.level` a húgnál a mozdulat indexe.
-- **Eredmény:** `PeekRevealerResult` (`reveals`, `hints`) és `PeekResponderResult` (Szobor-metrikák). Közös jutalom: egy állat, `earnedBy` = mindkét játékos.
+- **Válaszoló modul** (`games/peek/peek-responder.game.ts`, jobb): az `arrived` eseményre egy `TrialRunner`-próba indul (a Szoboré), a látható ablak a Szobor szintjének `visibleMs` + 500 ms. A reakcióidő a megérkezéstől számít. Ez a modul hajtja a sávot (`coop.tick`), hogy képkockánként pontosan egyszer lépjen.
+- **`GestureProgression`:** 5 egymást követő befejezett koppintásos kör után söprés; ha egy söpréses körben legalább 3 segítség kellett, csendben visszavált koppintásra. A `peek-reveal` körök `level` mezője a mozdulat indexe.
+- **Eredmény:** `PeekRevealerResult` (`reveals`, `hints`) és `PeekResponderResult` (Szobor-metrikák).
 - Két `InputZone` van a képernyő két felén. A `pointerdown` pozíciója dönti el, melyik zónáé az érintés, és a `pointerId` az elengedésig oda kötődik.
 
-## Jutalmak és világ
-```ts
-interface RewardRule {
-  gameId: GameId;
-  when: (r: SessionResult) => boolean;
-  grant: { kind: WorldItemKind; variant?: string };
-}
+## Nehézség és kör-lezárás
+- Játékonként **egy közös szint** van az eszközön, profil nincs. Külön tárolt „aktuális szint” sincs: a mentett körökből számolódik, így nem csúszhat el tőlük.
+- **`LevelStrategy<TResult>`** (`domain/difficulty/`): absztrakt osztály. A játék csak azt adja meg, mi a jó (`isGood`) és mi a nehéz (`isHard`) kör.
+  - `next(current, history)`: két egymást követő jó kör után feljebb, egy nehéz után lejjebb.
+  - `levelFor(history, now)`: a most induló kör szintje. Csak új alkalom elején (30 percnél hosszabb szünet után) indul eggyel lejjebb, bemelegítésnek.
+  - Korábbi hiba: a visszalépés minden körnél megtörtént, ezért hibátlan játékkal sem lehetett feljebb jutni. Több körös regressziós teszt védi.
+- **`RoundService`:** `start(gameId)` (szint, bemutató 7 nap szünet után), `gesture()`, `complete(results)` (szintlépés jelölése, mentés), `today()`. Tárolási hiba nem állítja meg a gyereket: olvasásnál 1. szinttel indul, mentésnél a hiba a konzolra kerül, és a játék hazavisz.
+- **Jutalom nincs tárolva.** A kör a játék saját záró jelenetével ér véget (`OUTRO_MS`, `PATH_OUTRO_MS`, `COOP_OUTRO_MS`: 5 s).
 
-type ZoneId = 'meadow' | 'pond' | 'hill';
-type WorldItemKind = 'flower' | 'animal' | 'path' | 'house' | 'bridge' | 'tree';
-
-interface WorldItem {
-  id: string;
-  kind: WorldItemKind;
-  variant: string;
-  zone: ZoneId;
-  x: number; y: number;          // zóna-relatív, 0..1
-  earnedBy: string[];            // playerId-k (közös játéknál kettő)
-  earnedFrom: { gameId: GameId; sessionId: number };
-  placedAt: string;
-}
-
-interface WorldState {
-  schemaVersion: 1;
-  unlockedZones: ZoneId[];
-  items: WorldItem[];
-  pendingRewards: Omit<WorldItem, 'x' | 'y' | 'placedAt' | 'zone'>[];
-}
-```
-- A `RewardService` a `SessionResult`-ból a szabálytábla alapján ad jutalmat, és a `pendingRewards`-ba teszi.
-- A `WorldService` az egyetlen író. Ő végzi a lerakást (szabadon, drag-and-drop) és a zónák feloldását, ha egy zóna megtelik.
-- A lerakatlan jutalom megmarad a következő indításig.
-
-### Megvalósítás (3. lépés)
-- **Tiszta logika** (`domain/world/world.logic.ts`, `domain/reward/`): `addPending` (idempotens), `placePending`, `moveItem`, `nextVariant` és `evaluateReward`. Bemenetük és kimenetük immutable állapot, a tesztekhez nem kell Angular.
-- **Szabálytábla** (`REWARD_RULES`): Szobor → virág, Kukucs → állat, Útvonal → ösvény, Almaszüret → fa. A feltétel csak `completed`, mert a teljesítménytől nem függ, hány elem jár. A szabály nélküli játék (játszótér) nem ad jutalmat.
-- **Nincs véletlen jutalom:** ha a szabály nem ad meg változatot, a `nextVariant` körbejár az elemtípus változatain a már megszerzett elemek száma alapján.
-- **Közös kör:** egy elem jár, `earnedBy` = mindkét játékos. Elég, ha egyikük eredménye teljesíti a szabályt.
-- **Zónák:** a nyílási sorrend rét → tópart → domb. A kapacitás `ZONE_CAPACITY` (12/12/16). Az a lerakás, amelyik megtölti a zónát, megnyitja a következőt, és a `place()` ezt visszaadja, hogy a UI ünnepelhessen. Teli vagy zárt zónába lerakni `WorldError`.
-- **`WorldService`:** minden írás egy Promise-láncon sorosítva fut, és a signal csak a sikeres mentés után frissül. A jutalom kiértékelése (`addPendingFrom(build)`) a sorosított szakaszon belül történik, mert a változat a világ állapotától függ.
-- **`SessionService.completeRound(results)`:** előbb elmenti a köröket játékosonként, aztán kiosztja a jutalmat. Ha a jutalom elbukik, a kör adatai akkor is megmaradnak. A jutalom `earnedFrom.sessionId`-je az első kör azonosítója.
-
-### Kert és záró rituálé (6. lépés)
-- `GardenScene` (`games/garden/garden.scene.ts`) nem `GameModule`: nincs eredménye, csak a `WorldService`-en át ír (`place`, `move`). Saját Pixi `Application`-t és `InputSurface`-t a `GardenPage` ad neki.
-- A zónák egymás mellett vannak (`garden.layout.ts`, tiszta függvények, tesztekkel); a zárt zónát köd takarja, nyíláskor eloszlik.
-- A kosárban az első lerakatlan jutalom ül; a gyerek maga húzza a helyére. Zárt, teli zóna vagy a kerten kívüli elengedés: a jutalom puhán visszaszáll a kosárba (nincs hibajelzés). 3 s tétlenség után mutató kéz.
-- Lerakás után: `place` hang, ugrálás, csillogás; az állat körbesétál, más elemek körül pillangó repül. Zónanyitáskor `reward` hang.
-- A már lerakott elem a saját zónáján belül áthelyezhető.
+## Látvány (`art/`)
+- **Egy leírás, két megjelenítő:** a figura papírrétegek listája (`Layer`: SVG path, szín, vetett árnyék). A játékokban a `games/shared/paper.ts` (Pixi), az Angular-oldalakon a `PaperFigure` (SVG), az ikonoknál a `scripts/make-icons.mjs` rajzolja ki.
+- **Egy paletta:** `art/palette.ts`. A CSS ugyanezt `--jk-*` változóként kapja (`applyPalette`, app initializer).
+- **WCAG AA tesztből:** a `palette.spec.ts` minden figurát minden háttérréteggel összemér (≥ 3:1), a szövegpárokat is (≥ 4,5:1). Új figura vagy szín a tesztlistába is kerüljön be.
 
 ### Elrendezés és tájolás
 - A `html`/`body` nem görget (`overflow: hidden`, `touch-action: none`), mert a játékoknál ez kell. A szöveges oldalak (szülői felület, telepítési útmutató) saját görgető konténerek a globális `.jk-scroll` osztállyal (`overflow-y: auto`, `touch-action: pan-y`).
-- Az otthon csempéinek mérete a képernyőhöz igazodik (`--tile: clamp(130px, min(27vw, 32vh), 240px)`).
-- Az iOS a manifest `orientation` értékét nem tartja be. Álló helyzetben a játékok és a kert fölé a `RotateHint` (`core/ui/`) kerül: egy elforduló iPad animáció, szöveg nélkül, tisztán CSS media queryvel.
+- Az otthon csempéinek mérete a képernyőhöz igazodik (`--tile: clamp(150px, min(27vw, 44vh), 340px)`).
+- Az iOS a manifest `orientation` értékét nem tartja be. Álló helyzetben a játékok fölé a `RotateHint` (`core/ui/`) kerül: egy elforduló iPad animáció, szöveg nélkül, tisztán CSS media queryvel.
 
 ## Képernyőidő és szülői felület (6. lépés)
 - **`SessionTimer`** (`domain/parent/session-timer.ts`): az alkalom előtérben töltött idejét méri (`Clock`). Háttérben a mérés áll; 30 percnél hosszabb háttér után új alkalom kezdődik. `progress(limitMin)` → 0..1.
 - **`ScreenTimeService`:** a timer + `visibilitychange`; a `progress` signal 5 másodpercenként frissül, nem képkockánként. A „Kezdjük!” indít új alkalmat, az otthon `ensureStarted()`-et hív.
-- **Lejárat:** futó kört nem szakít meg. Az otthon képernyőn lement nap, alvó róka és csak a kert csempe marad.
-- **Beállítások** (`SettingsService`): `soundEnabled` (azonnal a `SoundService.setEnabled`), `sessionLimitMin` (alapból 10). A korábbi `dailyLimitMin` kulcs átnevezve, mert a nap egy alkalmat mér, nem a napot.
+- **Lejárat:** futó kört nem szakít meg. Az otthon képernyőn lement nap és egy alvó maci marad, csempe nincs.
+- **Beállítások** (`SettingsService`): `soundEnabled` (azonnal a `SoundService.setEnabled`), `sessionLimitMin` (alapból 10).
 - **Szülői kapu** (`domain/parent/parent-gate.ts` + `ParentGate` komponens): 2 s nyomva tartás a fogaskeréken, utána egy összeadás (két egyjegyű szám, 10 fölötti összeg), begépelt válasszal.
-- **Szülői oldal:** mai játékidő (`SessionRepository.since`), gyerekenként egy dicsérő mondat (`praiseFor`, tiszta függvény: pontszám és negatív megfogalmazás nélkül), profilok (avatár, szín, korosztály; név nincs), hang és alkalom-hossz, mentés/visszatöltés, tartós tárolás állapota, SW-frissítés jelzése.
+- **Szülői oldal** (`shell/parent/`, négy önálló rész): frissítés jelzése; mai játékidő és játékonként egy dicsérő mondat (`praises`, tiszta függvény, pontszám és negatív megfogalmazás nélkül); hang és alkalom-hossz; mentés és visszatöltés. A közös kör két eredményt ment, de a játékidőben egyszer számít.
 
 ## Perzisztencia (Dexie)
 ```ts
 db = new Dexie('jatekkert-v1');
-db.version(1).stores({
-  profiles: 'id',
-  sessions: '++id, playerId, gameId, startedAt, [playerId+gameId+startedAt]',
-  world:    'key',          // 'state' → WorldState
-  settings: 'key',
-});
+db.version(1).stores({ profiles, sessions, world, settings });  // 2026-12-20-i séma, nem szabad átírni
+db.version(2).stores({
+  profiles: null, world: null,                                  // törölt táblák
+  sessions: '++id, startedAt, [gameId+startedAt]',
+}).upgrade(...);                                                // migrateSessionV1 soronként
 ```
+- **v1 → v2:** a körök és a beállítások megmaradnak, a profilok és a kert végleg törlődnek. A `peek-feed` körökből `peek-reveal` vagy `peek-respond` lesz, a `playerId` kimarad.
 - Minden kulcs és DB-név `jatekkert-` prefixet kap, mert a `<user>.github.io` origin közös.
-- A sémát a Dexie `version(n).upgrade()` migrálja. A régi mentést soha nem dobjuk el.
-- A `[playerId+gameId+startedAt]` összetett index a nehézség előzmény-lekérdezéséhez kell: egy játékos egy játékának utolsó N köre, rendezve.
-- **Portok és adapterek:** a repository-interfészek a `domain/repositories.ts`-ben vannak (`ProfileRepository`, `SessionRepository`, `WorldRepository`, `SettingsRepository`, `SnapshotStore`). A Dexie-implementáció a `data/dexie-repositories.ts`-ben van, InjectionTokenek mögött (`provideDexieData()`). A tesztek a `data/testing/memory-repositories.ts` memóriás implementációját használják, ugyanazzal a szerződéssel.
-- **Profil törlése:** a profil köreit is törli, egy tranzakcióban. A világ elemei maradnak, mert a közös kert közös emlék.
-- A `StoredSession` = `SessionResult` + `id` + opcionális `details`. A Szobor a `StatueResult` összes mezőjét eltárolja, a próbákat is.
-- **Export:** JSON `{ app: 'jatekkert', schemaVersion, exportedAt, profiles, sessions, world, settings }`, a fájlnév `jatekkert-mentes-ÉÉÉÉ-HH-NN.json`. iPaden `navigator.share({ files })` (a megszakítás nem hiba), fallbackként `<a download>`.
+- A sémát a Dexie `version(n).upgrade()` migrálja. A v1-es mentésfájl továbbra is betölthető.
+- A `[gameId+startedAt]` összetett index a nehézség előzmény-lekérdezéséhez kell: egy játék utolsó N köre, rendezve.
+- **Portok és adapterek:** a repository-interfészek a `domain/repositories.ts`-ben vannak (`SessionRepository`, `SettingsRepository`, `SnapshotStore`). A Dexie-implementáció a `data/dexie-repositories.ts`-ben van, InjectionTokenek mögött (`provideDexieData()`). A tesztek a `data/testing/memory-repositories.ts` memóriás implementációját használják, ugyanazzal a szerződéssel.
+- A `StoredSession` = `GameResult` + `id`. A Szobor a próbákat, az Útvonal a húzások összesítését is eltárolja.
+- **Export:** JSON `{ app: 'jatekkert', schemaVersion, exportedAt, sessions, settings }`, `schemaVersion: 2`, a fájlnév `jatekkert-mentes-ÉÉÉÉ-HH-NN.json`. iPaden `navigator.share({ files })` (a megszakítás nem hiba), fallbackként `<a download>`.
 - **Import** (`domain/backup/backup.ts`):
   1. JSON-ellenőrzés és `app`-ellenőrzés.
-  2. `schemaVersion`: újabb verzióból nem importálunk. Régebbiből a `MIGRATIONS` lépésenként hozza fel.
-  3. Kézi validátor (nincs új függőség), útvonalas hibaüzenetekkel (`profiles[0].avatar: …`).
-  4. Hivatkozási épség: ismétlődő profil, gazdátlan kör.
-  5. `SnapshotStore.replaceAll`: egyetlen Dexie-tranzakció, hibánál semmi nem változik. A session-azonosítók megmaradnak, mert a jutalmak hivatkoznak rájuk.
-  6. A profil- és világállapot újratöltése.
-- Induláskor egy app initializer betölti a profilokat és a világot. IndexedDB-hiba esetén (pl. privát mód) az app üres állapottal indul, nem akad el.
+  2. `schemaVersion`: újabb verzióból nem importálunk. Régebbiből a `BACKUP_MIGRATIONS` lépésenként (ugyanazzal a `migrateSessionV1`-gyel, mint az adatbázis) hozza fel.
+  3. Kézi validátor (nincs új függőség), útvonalas hibaüzenetekkel (`sessions[0].gameId: …`).
+  4. `SnapshotStore.replaceAll`: egyetlen Dexie-tranzakció, hibánál semmi nem változik.
+  5. A beállítások újratöltése.
+- Induláskor egy app initializer betölti a beállításokat. IndexedDB-hiba esetén (pl. privát mód) az app alapbeállításokkal indul, nem akad el.
 - Induláskor `navigator.storage.persist()`.
 
 ## Hang (SoundService)
 Nincs beszéd, narráció vagy hangfájl. Csak szintetizált effekthangok szólnak, a minta az `auto-versenyzo` repó `src/services/AudioService.ts` fájlja.
 ```ts
-type SoundName = 'tap' | 'feed' | 'sleepHum' | 'stretch' | 'peek' | 'arrive' | 'ruleSwitch' | 'reward' | 'place';
+type SoundName = 'tap' | 'feed' | 'sleepHum' | 'stretch' | 'peek' | 'arrive' | 'ruleSwitch' | 'reward';
 
 interface SoundService {
   unlock(): Promise<void>;          // „Kezdjük!” gombnál: AudioContext létrehozása és resume()
@@ -310,11 +244,10 @@ A repó **Settings › Pages** oldalán a Source legyen „GitHub Actions”.
 ## Tesztstratégia
 - Unit:
   - próbasorozat-generátor;
-  - `StatueStateMachine` fake clockkal;
-  - `DifficultyStrategy`;
-  - `RewardService` szabályai;
-  - `WorldService` (lerakás, zóna feloldása);
-  - export/import körút.
+  - `StatueMachine`, `PathRound`, `PeekFeedCoop` fake clockkal;
+  - `LevelStrategy`, több egymást követő körrel is;
+  - paletta-kontraszt;
+  - v1 → v2 migráció (adatbázis és mentésfájl), export/import körút.
 - A repository-k Dexie-tesztje `fake-indexeddb`-vel. Ezt a `src/test-setup.ts` (`angular.json` → `test.options.setupFiles`) tölti be globálisan, mert a Dexie modul-betöltéskor rögzíti az `indexedDB`-t.
 - A szolgáltatás-tesztek (`services/*.spec.ts`) memóriás repository-val futnak (`provideMemoryData()`).
 - A Pixi-rendering manuális teszt iPaden.

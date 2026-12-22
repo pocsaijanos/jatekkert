@@ -4,7 +4,7 @@ Saját fejlesztésű, offline-képes webes játékgyűjtemény (PWA) két kisgye
 
 Mielőtt bármit építesz, olvasd el:
 - `docs/handoff.md` – az eddigi döntések és a következő teendők
-- `docs/design.md` – a játékok, a szintek, a közös világ
+- `docs/design.md` – a játékok, a szintek, a látvány
 - `docs/architecture.md` – a rétegek, az interfészek, az adatmodell, a deploy
 
 ## Stack
@@ -13,16 +13,16 @@ Mielőtt bármit építesz, olvasd el:
 - Dexie.js (IndexedDB) a perzisztenciához. Nincs backend.
 - Angular service worker (`@angular/pwa`, `ngsw`).
 - TypeScript strict mód.
-- Tesztek: Vitest (`ng test`, az Angular beépített unit-test buildere) a domain-logikára (állapotgépek, nehézség, jutalmak). A Pixi-rendering nincs unit-tesztelve.
+- Tesztek: Vitest (`ng test`, az Angular beépített unit-test buildere) a domain-logikára (állapotgépek, nehézség, migráció). A Pixi-rendering nincs unit-tesztelve.
 - Hang: nincs beszéd és nincs narráció. Csak rövid, puha, Web Audióval szintetizált effekthangok szólnak (`SoundService`, a minta az `auto-versenyzo` repó `AudioService`-e). Nincsenek hangfájlok.
-- Grafika: kódban rajzolt vektoros formák (Pixi `Graphics`). Nincs külső asset.
+- Grafika: papírkivágás-stílus, kódban leírt rétegek az `art/` mappában, Pixi és SVG megjelenítővel. Szín csak az `art/palette.ts`-ből. Nincs külső asset.
 
 ## Architektúra elvek
 - Rétegezett felépítés: shell (Angular) → játékmodulok (Pixi) → domain-szolgáltatások → repository (Dexie).
-- Minden játék egy `GameModule`-implementáció. A modul nem tud a világról, a jutalmakról és a perzisztenciáról: csak eseményeket ad le, és a végén visszaad egy `SessionResult`-ot.
-- A jutalmazás szabályai a `RewardService`-ben vannak, egy helyen.
-- A világállapotot kizárólag a `WorldService` írja.
-- A perzisztencia a `SessionRepository` és a `WorldRepository` interfész mögött van, a v1 implementáció IndexedDB.
+- Minden játék egy `GameModule`-implementáció. A modul nem tud a nehézségről és a perzisztenciáról: a kör végén `ctx.finish()`-t hív, és visszaad egy `GameResult`-ot.
+- A kör elejét és végét (szint, bemutató, mentés) a `RoundService` intézi. Tárolási hiba nem állíthatja meg a játékot.
+- Nincs profil, nincs gyűjthető vagy mentett jutalom. A kör a játék saját záró jelenetével ér véget.
+- A perzisztencia a `SessionRepository` és a `SettingsRepository` interfész mögött van, a v1 implementáció IndexedDB.
 - Időmérés `performance.now()`-val. Bemenet Pointer Eventsszel, `touch-action: none`.
 
 ## Gyerekbarát szabályok (kötelező)
@@ -31,12 +31,13 @@ Mielőtt bármit építesz, olvasd el:
 - Egy kör 1,5–2 perc, egy alkalom legfeljebb ~10 perc. Az időt lemenő nap jelzi, nem szám.
 - A célpontok legalább ~60 pt-osak, a 2 évesnél nagyobbak.
 - Nincs olvasást igénylő UI a gyerekeknek: kép, animáció és effekthang. Az utasítást a látvány adja (mutató kéz, mozgó figura), nem a szöveg vagy a beszéd.
+- WCAG AA: grafika ≥ 3:1, szöveg ≥ 4,5:1. A `palette.spec.ts` ellenőrzi, új figura oda is kerüljön be.
 - A szülői felület kapu mögött van (hosszú nyomás vagy egyszerű számolás).
 
 ## Adatvédelem
 - A gyerekadat nem hagyja el az eszközt. Nincs analitika, nincs külső hívás, nincs fiók.
 - Nem tárolunk fotót, videót vagy hangot a gyerekekről. Ilyet assetként se commitolj.
-- A profil álnév vagy avatar.
+- Profil nincs, a körökben nincs gyereket azonosító adat.
 
 ## PWA és GitHub Pages
 - A repó publikus, a Pages a `https://<user>.github.io/<repo>/` címen szolgál ki.
@@ -52,6 +53,6 @@ Mielőtt bármit építesz, olvasd el:
 
 ## Munkamód
 - Kis, átnézhető commitok, mindegyiknek egy célja van.
-- A domain-logika (állapotgép, nehézség, jutalmak) tesztekkel együtt készül.
+- A domain-logika (állapotgép, nehézség) tesztekkel együtt készül.
 - Ha egy döntés eltér a `docs/` tartalmától, frissítsd a dokumentumot is.
 - Ne adj hozzá függőséget, ha a platform vagy egy meglévő függőség megoldja.

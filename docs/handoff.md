@@ -10,8 +10,10 @@
 ## Eldöntve
 - Statikus PWA: Angular shell + PixiJS játékok + Dexie (IndexedDB). Nincs backend és nincs fiók.
 - Hosting: GitHub Pages, Actions-deploy, `--base-href /<repo>/`, `404.html` fallback.
-- Közös, gyarapodó világ („Játékkert”). Az új elemet a gyerek **szabadon** helyezi el.
-- Motiváció: azonnali visszajelzés, közös világ, záró rituálé. Nincs streak, véletlen jutalom vagy időnyomás.
+- **2026-12-22, a fejlesztő döntése:** nincs profilkezelés, nincs kert és nincs gyűjthető jutalom. A korábbi közös világ kikerült.
+- Motiváció: azonnali visszajelzés és záró jelenet a játékban. Nincs streak, véletlen jutalom vagy időnyomás.
+- Látvány: papírkivágás (rétegek, árnyék, sötét háttér, világos figurák), WCAG AA.
+- Nehézség: automatikus, játékonként egy közös szinttel.
 - Szobor: Go/No-Go 5 szinttel, a **szabálycsere már az MVP része**.
 - Hang: **nincs beszéd és nincs TTS** (a fejlesztő döntése, 2026-12-20). Csak szintetizált effekthangok szólnak (`SoundService`), a minta az `auto-versenyzo` repó `AudioService`-e.
 - Grafika: kódban rajzolt vektoros formák az MVP-hez.
@@ -26,7 +28,9 @@
 ## Nyitott kérdések (a fejlesztőtől kérdezd meg, ha szükséges)
 - Kell-e egyszemélyes játék a húgnak később (például Kukucs egyedül)? A fejlesztő még nem döntött.
 
-## 1. fázis – teendők sorrendben
+## Történet
+Az alábbi lépések a készítés idejét írják le. A profilra, a kertre és a jutalomra vonatkozó részek (3., 6., 8. lépés) már nem érvényesek, lásd a 9. lépést.
+
 1. **Projekt váza** – *kész és deployolva (2026-12-20), az iPad-teszt hiányzik*
    - Angular 22 app (`jatekkert`), standalone, zoneless, strict mód, `@angular/pwa`, Vitest. ✓
    - `docker-compose.yml` (dev), `.github/workflows/deploy.yml` (lásd `architecture.md`). ✓ A dev-konténert a cloud-sessionben nem tudtuk elindítani (Docker Hub rate limit), csak a compose-konfig és az entrypoint logikája lett ellenőrizve.
@@ -73,8 +77,14 @@
    - Javítás: minden grafikus elem sötét körvonalat kap (`INK` #3d4a3a, a `art.ts`-ben `OUTLINE`/`ITEM_OUTLINE`), a zónák telítettebb kitöltést. Mért arányok: körvonal/ég 8,05, körvonal/rét 5,53, körvonal/tó 5,60, körvonal/domb 5,77, víz/tópart 3,21, zárt zóna/ég 3,77, felhő/zárt zóna 4,39, kosár/ég 3,16. A zárt zóna fehér köd helyett átlátszatlan szürkéskék, éles fehér felhőkkel.
    - A körvonal az állatokon (Szobor, Kukucs) is megjelenik.
 
+9. **Teljes refaktor** – *kész (2026-12-22), az iPad-teszt hiányzik*
+   - Kikerült: profilok, kert, jutalom, játszótér. Új: `art/` réteg, `RoundService`, `BaseGame` és `PaperScene`, egyetlen `GamePage`, záró jelenetek.
+   - Adat: Dexie v2 és mentésfájl v2, a körök megmaradnak. **A profilok és a kert az első indításkor végleg törlődnek.**
+   - Javított hibák: a szint soha nem nőtt (minden kör új alkalomnak számított); mentési hibánál befagyott a képernyő; az Útvonal szintlépése a Szobor dicséretét kapta; a közös kör ideje kétszer számított. A 8. lépés állítása, hogy minden elem megfelel a kontrasztnak, nem volt igaz (út/rét 1,19, kész levél/rét 2,18, fehér szöveg a zöld gombon 2,80); ezt most teszt őrzi.
+   - Ellenőrizve: unit tesztek; Playwright a prod buildön: mindhárom játék végigjátszva, v1-es adatbázis migrálva.
+
 ### Következő lépések
-- **iPad-teszt** (az 1–6. lépés listái együtt): hang, két kéz egyszerre, Szobor-tempó a 4 évesnek, a bokor mérete és a söprés a 2 évesnek, húzás a kertben, háttérbe tétel és visszatérés, a nap tempója.
+- **iPad-teszt** (az 1–6. lépés listái együtt): hang, két kéz egyszerre, Szobor-tempó a 4 évesnek, a bokor mérete és a söprés a 2 évesnek, az új látvány olvashatósága, a záró jelenetek hossza, háttérbe tétel és visszatérés, a nap tempója.
 - Hangolás a valódi játék alapján: `STATUE_LEVELS`, `LANE_MS`, `COOP_EXTRA_VISIBLE_MS`, `HINT_AFTER_MS`.
 - 2. fázis: Almaszüret (`design.md`); itt érdemes a `PeekFeedCoop`-ból általános közös-játék absztrakciót kiemelni. Utána a Kapunyitó (a katicavezetésre épül).
 
@@ -83,7 +93,7 @@
 - `codebase-design` – a modulhatárokhoz (`GameModule`, `CoopSession`).
 - `grill-me` – ha egy nyitott kérdést tisztázni kell a fejlesztővel.
 - `code-review` – egy-egy lépés lezárásakor.
-- `frontend-design` – a világ és a játékok vizuális irányához.
+- `frontend-design` – a játékok vizuális irányához.
 
 ## Források
 - WHO 2019 – képernyőidő 2–4 évesen ≤ 1 óra/nap.
