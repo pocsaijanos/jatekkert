@@ -1,16 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../../core/clock';
-import { Box, PATH_STEP_PX, Point, pathPoints, resample } from './path.geometry';
+import { SeededRng } from '../../core/rng';
+import { Box, PATH_STEP_PX, Point, resample } from './path.geometry';
 import { PATH_OUTRO_MS, PathRound } from './path.round';
 import { PathTracer } from './path-tracer';
-import { PATH_LEVELS, PathShape, PathTrace } from './path.types';
+import { pickRoutes } from './path.routes';
+import { routePoints } from './path.shapes';
+import {
+  FLIPPABLE,
+  PATHS_PER_ROUND,
+  PATH_LEVELS,
+  PATH_SHAPES,
+  PathRoute,
+  PathShape,
+  PathTrace,
+} from './path.types';
 
 const BOX: Box = { x: 100, y: 100, width: 800, height: 450 };
-const SHAPES: PathShape[] = ['line', 'wave', 'zigzag', 'circle', 'spiral', 'loop', 'hook'];
+const pathPoints = (shape: PathShape, box: Box) => routePoints({ shape, flipped: false }, box);
+/** Minden forma, és ahol lehet, fejjel lefelé is. */
+const ROUTES = PATH_SHAPES.flatMap((shape): (PathRoute & { name: string })[] => [
+  { name: shape, shape, flipped: false },
+  ...(FLIPPABLE.has(shape) ? [{ name: `${shape} fordítva`, shape, flipped: true }] : []),
+]);
 
 describe('pathPoints', () => {
-  it.each(SHAPES)('%s: a dobozban marad, és egyenletesen mintavételezett', (shape) => {
-    const pts = pathPoints(shape, BOX);
+  it.each(ROUTES)('$name: a dobozban marad, és egyenletesen mintavételezett', (route) => {
+    const pts = routePoints(route, BOX);
     expect(pts.length).toBeGreaterThan(50);
     for (const p of pts) {
       expect(p.x).toBeGreaterThanOrEqual(BOX.x - 1);
@@ -24,7 +40,7 @@ describe('pathPoints', () => {
     }
   });
 
-  it.each(['circle', 'spiral', 'loop'] as const)(
+  it.each(PATH_SHAPES)(
     '%s: a kezdő- és a végpont nem esik egybe (a ház nem takarja a katicát)',
     (shape) => {
       const pts = pathPoints(shape, BOX);
@@ -140,30 +156,30 @@ describe('PathTracer', () => {
     expect(t.dragging).toBe(false);
   });
 
-  it.each(['zigzag', 'wave', 'circle', 'spiral', 'loop', 'hook'] as const)(
-    '%s: kanyarlevágó ujjal is hazaér, megállás nélkül',
-    (shape) => {
-      const { t, pts, clock } = tracer(shape);
-      // Az ujj a középvonal mozgóátlaga (±150 px): levágja a kanyarokat.
-      const k = 25;
-      t.down(1, pts[0]!);
-      for (let i = 0; i < pts.length; i += 5) {
-        let sx = 0;
-        let sy = 0;
-        let n = 0;
-        for (let j = Math.max(0, i - k); j <= Math.min(pts.length - 1, i + k); j++) {
-          sx += pts[j]!.x;
-          sy += pts[j]!.y;
-          n++;
-        }
-        clock.advance(16);
-        t.move(1, { x: sx / n, y: sy / n });
+  it.each(ROUTES)('$name: kanyarlevágó ujjal is hazaér, megállás nélkül', (route) => {
+    const pts = routePoints(route, BOX);
+    const clock = new FakeClock();
+    // A szigorúbb eset: a legnehezebb szint keskeny útja.
+    const t = new PathTracer(route.shape, pts, clock, PATH_LEVELS.at(-1)!.widthPt / 2, 70, {});
+    // Az ujj a középvonal mozgóátlaga (±150 px): levágja a kanyarokat.
+    const k = 25;
+    t.down(1, pts[0]!);
+    for (let i = 0; i < pts.length; i += 5) {
+      let sx = 0;
+      let sy = 0;
+      let n = 0;
+      for (let j = Math.max(0, i - k); j <= Math.min(pts.length - 1, i + k); j++) {
+        sx += pts[j]!.x;
+        sy += pts[j]!.y;
+        n++;
       }
-      t.move(1, pts.at(-1)!);
-      expect(t.trace().stops).toBe(0);
-      expect(t.done).toBe(true);
-    },
-  );
+      clock.advance(16);
+      t.move(1, { x: sx / n, y: sy / n });
+    }
+    t.move(1, pts.at(-1)!);
+    expect(t.trace().stops).toBe(0);
+    expect(t.done).toBe(true);
+  });
 
   it('a ház közelében már hazaér (nem kell a pont végéig húzni)', () => {
     const { t, pts } = tracer();
@@ -189,21 +205,24 @@ describe('PathTracer', () => {
     expect(t.index).toBe(0);
   });
 
-  it('a hurok kereszteződésénél nem ugrik át a másik ágra', () => {
-    const { t, pts } = tracer('loop');
-    t.down(1, pts[0]!);
-    // A kereszteződésig vezetjük, aztán a hurkon végig: a katica index szerint folyamatosan halad.
-    let prev = 0;
-    for (let i = 0; i < pts.length; i += 3) {
-      t.move(1, pts[i]!);
-      expect(t.index).toBeGreaterThanOrEqual(prev);
-      // Ágváltás nincs: kis lépések; a ház közelében a hazaérés a végpontra igazít.
-      if (!t.done) expect(t.index - prev).toBeLessThanOrEqual(6);
-      prev = t.index;
-    }
-    t.move(1, pts.at(-1)!);
-    expect(t.done).toBe(true);
-  });
+  it.each(['loop', 'loops', 'eight'] as const)(
+    '%s: a kereszteződésnél nem ugrik át a másik ágra',
+    (shape) => {
+      const { t, pts } = tracer(shape);
+      t.down(1, pts[0]!);
+      // A kereszteződésig vezetjük, aztán a hurkon végig: a katica index szerint folyamatosan halad.
+      let prev = 0;
+      for (let i = 0; i < pts.length; i += 3) {
+        t.move(1, pts[i]!);
+        expect(t.index).toBeGreaterThanOrEqual(prev);
+        // Ágváltás nincs: kis lépések; a ház közelében a hazaérés a végpontra igazít.
+        if (!t.done) expect(t.index - prev).toBeLessThanOrEqual(6);
+        prev = t.index;
+      }
+      t.move(1, pts.at(-1)!);
+      expect(t.done).toBe(true);
+    },
+  );
 
   it('átméretezéskor arányosan a helyén marad, a mérések megmaradnak', () => {
     const { t, pts } = tracer();
@@ -227,6 +246,30 @@ describe('PathTracer', () => {
   });
 });
 
+describe('pickRoutes', () => {
+  it.each(PATH_LEVELS)(
+    '$level. szint: bemelegítő, utána a készletből, ismétlés nélkül',
+    (level) => {
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 100; seed++) {
+        const routes = pickRoutes(level, new SeededRng(seed));
+        const shapes = routes.map((r) => r.shape);
+        expect(new Set(shapes).size).toBe(PATHS_PER_ROUND);
+        expect(level.warmup).toContain(shapes[0]);
+        for (const s of shapes.slice(1)) expect(level.pool).toContain(s);
+        for (const r of routes) if (r.flipped) expect(FLIPPABLE.has(r.shape)).toBe(true);
+        seen.add(JSON.stringify(routes));
+      }
+      expect(seen.size).toBeGreaterThan(80);
+    },
+  );
+
+  it('minden forma előfordul valamelyik szinten', () => {
+    const used = new Set(PATH_LEVELS.flatMap((l) => [...l.warmup, ...l.pool]));
+    expect([...used].sort()).toEqual([...PATH_SHAPES].sort());
+  });
+});
+
 describe('PathRound', () => {
   const trace = (shape: PathShape, dev = 0.3, stops = 0): PathTrace => ({
     shape,
@@ -237,22 +280,22 @@ describe('PathRound', () => {
   });
 
   it('bemutató, 5 útvonal sorban, kifutó, kész', () => {
-    const level = PATH_LEVELS[0]!;
-    const r = new PathRound(level, { showIntro: true });
-    const paths: PathShape[] = [];
+    const routes = pickRoutes(PATH_LEVELS[0]!, new SeededRng(1));
+    const r = new PathRound(1, routes, { showIntro: true });
+    const paths: PathRoute[] = [];
     const phases: string[] = [];
-    r.events.on('path', (p) => paths.push(p.shape));
+    r.events.on('path', (p) => paths.push(p.route));
     r.events.on('phase', (p) => phases.push(p.phase));
     r.start();
     expect(r.phase).toBe('intro');
     r.tick(4000);
     for (let i = 0; i < 5; i++) {
       expect(r.phase).toBe('tracing');
-      r.arrived(trace(r.shape!));
+      r.arrived(trace(r.route.shape));
       r.tick(2000);
     }
     r.tick(PATH_OUTRO_MS);
-    expect(paths).toEqual(level.shapes);
+    expect(paths).toEqual(routes);
     expect(phases.at(-1)).toBe('done');
     const res = r.result({ startedAt: '2026-12-21T10:00:00Z', durationMs: 90_000 });
     expect(res.completed).toBe(true);
@@ -261,7 +304,7 @@ describe('PathRound', () => {
   });
 
   it('tétlenségnél súg, aktivitásnál nem', () => {
-    const r = new PathRound(PATH_LEVELS[0]!, { showIntro: false });
+    const r = new PathRound(1, pickRoutes(PATH_LEVELS[0]!, new SeededRng(1)), { showIntro: false });
     let hints = 0;
     r.events.on('hint', () => hints++);
     r.start();
@@ -274,7 +317,7 @@ describe('PathRound', () => {
   });
 
   it('félbehagyott kör: nem befejezett, a meglévő mérésekkel', () => {
-    const r = new PathRound(PATH_LEVELS[0]!, { showIntro: false });
+    const r = new PathRound(1, pickRoutes(PATH_LEVELS[0]!, new SeededRng(1)), { showIntro: false });
     r.start();
     r.arrived(trace('line', 0.2, 1));
     const res = r.result({ startedAt: 'x', durationMs: 1000 });

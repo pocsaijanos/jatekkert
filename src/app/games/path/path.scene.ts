@@ -9,7 +9,7 @@ import { paper } from '../shared/paper';
 import { PaperScene } from '../shared/paper-scene';
 import { easeOut } from '../shared/tweener';
 
-/** A család helye a ház körül a záró jelenetben (a képernyő bal felé esik, ott van hely). */
+/** A család helye a ház körül a záró jelenetben; a képernyő széle felől a belseje felé fordítva. */
 const FAMILY: readonly (readonly [dx: number, dy: number])[] = [
   [-120, 20],
   [-165, -65],
@@ -17,10 +17,16 @@ const FAMILY: readonly (readonly [dx: number, dy: number])[] = [
   [-35, -190],
 ];
 
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+/** A súgás legfeljebb ennyi útpontot mutat meg egyszerre (kb. 650 px). */
+const HINT_POINTS = 110;
+
 export interface BugPose {
   readonly pos: Point;
   readonly heading: number;
   readonly moving: boolean;
+  /** Hol tart az úton, 0..1. */
+  readonly progress: number;
 }
 
 /**
@@ -38,6 +44,7 @@ export class PathScene extends PaperScene {
   private hintUntil = 0;
   private wobbleUntil = 0;
   private atHome = false;
+  private bugProgress = 0;
   private progress = { done: 0, total: 0 };
 
   constructor(
@@ -86,7 +93,8 @@ export class PathScene extends PaperScene {
     }
   }
 
-  moveBug({ pos, heading, moving }: BugPose): void {
+  moveBug({ pos, heading, moving, progress }: BugPose): void {
+    this.bugProgress = progress;
     if (this.atHome) return;
     const now = this.tweens.now;
     const wobble = now < this.wobbleUntil ? Math.sin(now / 40) * 0.25 : 0;
@@ -131,7 +139,13 @@ export class PathScene extends PaperScene {
   outro(): void {
     const door = { x: this.home.x, y: this.home.y - 20 };
     const beat = 420;
-    FAMILY.forEach(([dx, dy], i) => {
+    const b = this.bounds;
+    const sx = door.x < b.x + b.width / 2 ? -1 : 1;
+    const sy = door.y < b.y + 280 ? -1 : 1;
+    const edge = 60;
+    FAMILY.forEach(([fx, fy], i) => {
+      const dx = clamp(door.x + fx * sx, b.x + edge, b.x + b.width - edge) - door.x;
+      const dy = clamp(door.y + fy * sy, b.y + edge, b.y + b.height - edge) - door.y;
       const bug = paper(LADYBUG);
       const size = i === 0 ? 1 : 0.68;
       bug.scale.set(0);
@@ -163,12 +177,14 @@ export class PathScene extends PaperScene {
   }
 
   protected override onUpdate(now: number): void {
-    // Súgás: áttetsző katica és mutató kéz megy végig az út első részén.
+    // Súgás: áttetsző katica és mutató kéz indul a katicától, és megmutatja az út következő darabját.
     const hinting = now < this.hintUntil && !this.atHome && this.points.length > 1;
     this.hand.visible = this.ghost.visible = hinting;
     if (!hinting) return;
     const last = this.points.length - 1;
-    const i = Math.round(((now % 2400) / 2400) * 0.35 * last);
+    const from = Math.round(this.bugProgress * last);
+    const length = Math.min(last - from, 0.35 * last, HINT_POINTS);
+    const i = from + Math.round(((now % 2400) / 2400) * length);
     const p = this.points[i]!;
     const q = this.points[Math.min(last, i + 1)]!;
     this.ghost.position.set(p.x, p.y);

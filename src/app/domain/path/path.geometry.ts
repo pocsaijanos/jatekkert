@@ -1,5 +1,3 @@
-import { PathShape } from './path.types';
-
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -14,103 +12,6 @@ export interface Box {
 
 /** A pontok egymástól mért távolsága az újramintavételezés után (px). */
 export const PATH_STEP_PX = 6;
-
-/**
- * Az útvonal középvonala a dobozban, a kezdőponttól a házig. Tiszta függvény: csak a doboz méretétől
- * függ, így a jelenet átméretezéskor újra tudja számolni. Az eredmény egyenletesen mintavételezett.
- */
-export function pathPoints(shape: PathShape, box: Box, step = PATH_STEP_PX): Point[] {
-  const raw = rawShape(shape, box);
-  return resample(raw, step);
-}
-
-function rawShape(shape: PathShape, b: Box): Point[] {
-  if (shape === 'zigzag') return zigzag(b);
-  const n = 240;
-  const pts: Point[] = [];
-  const cx = b.x + b.width / 2;
-  const cy = b.y + b.height / 2;
-  const r = Math.min(b.width, b.height) / 2;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    switch (shape) {
-      case 'line':
-        pts.push({ x: b.x + t * b.width, y: cy });
-        break;
-      case 'wave':
-        pts.push({ x: b.x + t * b.width, y: cy - Math.sin(t * Math.PI * 3) * b.height * 0.3 });
-        break;
-      case 'circle': {
-        // 0,8 fordulat, balról indul, óramutatóval egyezően: a ház nem kerül a katica mellé.
-        const a = Math.PI + t * Math.PI * 2 * 0.8;
-        pts.push({ x: cx + Math.cos(a) * r * 0.85, y: cy + Math.sin(a) * r * 0.85 });
-        break;
-      }
-      case 'spiral': {
-        // Kívülről befelé, 1,25 fordulat; a menetek távolsága nagyobb az útszélességnél,
-        // és a belső vég elég tág a háznak.
-        const a = Math.PI + t * Math.PI * 2 * 1.25;
-        const rr = r * (0.95 - 0.52 * t);
-        pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
-        break;
-      }
-      case 'loop': {
-        // Hurkos vonal (nyújtott ciklois, x = u − d·sin u): balról jobbra, középen egy hurokkal felül.
-        const d = 2.2;
-        const u = -Math.PI + t * Math.PI * 2;
-        pts.push({
-          // A vízszintes kiterjedés korlátozva, hogy a hurok ne legyen lapos széles képernyőn.
-          x: cx + (u - d * Math.sin(u)) * (Math.min(b.width, b.height * 1.5) / (Math.PI * 2)),
-          y: cy - Math.cos(u) * ((b.height * 0.5) / d),
-        });
-        break;
-      }
-      case 'hook': {
-        // „J”: lefelé egyenes, majd balra felkunkorodó félkör.
-        const down = 0.6;
-        const hx = cx + r * 0.35;
-        const top = b.y + b.height * 0.05;
-        const turnY = b.y + b.height * 0.62;
-        const rad = Math.min(r * 0.45, (b.y + b.height - turnY) * 0.9);
-        if (t <= down) pts.push({ x: hx, y: top + (t / down) * (turnY - top) });
-        else {
-          const a = ((t - down) / (1 - down)) * Math.PI * 1.1;
-          pts.push({ x: hx - rad + Math.cos(a) * rad, y: turnY + Math.sin(a) * rad });
-        }
-        break;
-      }
-    }
-  }
-  return pts;
-}
-
-/**
- * Cikcakk: 4 szakasz fel–le, lekerekített csúcsokkal. Éles csúcsnál a kanyart levágó ujj túl messze
- * kerülne a középvonaltól; a kerekítés a látható utat is a természetes mozdulathoz igazítja.
- */
-function zigzag(b: Box): Point[] {
-  const cy = b.y + b.height / 2;
-  const amp = b.height * 0.32;
-  let pts: Point[] = [0, 1, 2, 3, 4].map((k) => ({
-    x: b.x + (k / 4) * b.width,
-    y: cy + (k % 2 === 0 ? amp : -amp),
-  }));
-  for (let it = 0; it < 3; it++) pts = chaikin(pts);
-  return pts;
-}
-
-/** Chaikin-sarokvágás: a végpontok megmaradnak, a belső csúcsok lekerekednek. */
-function chaikin(pts: readonly Point[]): Point[] {
-  const out: Point[] = [pts[0]!];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i]!;
-    const c = pts[i + 1]!;
-    if (i > 0) out.push({ x: a.x * 0.75 + c.x * 0.25, y: a.y * 0.75 + c.y * 0.25 });
-    if (i < pts.length - 2) out.push({ x: a.x * 0.25 + c.x * 0.75, y: a.y * 0.25 + c.y * 0.75 });
-  }
-  out.push(pts[pts.length - 1]!);
-  return out;
-}
 
 /** Egyenletes ívhossz szerinti mintavételezés. */
 export function resample(pts: readonly Point[], step: number): Point[] {
@@ -156,4 +57,66 @@ export function nearestInWindow(
     }
   }
   return { index: best, dist: bestD };
+}
+
+/** Chaikin-sarokvágás: a végpontok megmaradnak, a belső csúcsok lekerekednek. */
+export function chaikin(pts: readonly Point[]): Point[] {
+  const out: Point[] = [pts[0]!];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const c = pts[i + 1]!;
+    if (i > 0) out.push({ x: a.x * 0.75 + c.x * 0.25, y: a.y * 0.75 + c.y * 0.25 });
+    if (i < pts.length - 2) out.push({ x: a.x * 0.25 + c.x * 0.75, y: a.y * 0.25 + c.y * 0.75 });
+  }
+  out.push(pts[pts.length - 1]!);
+  return out;
+}
+
+/** Töröttvonal, a belső csúcsokon `radius` sugarú érintő körívvel (rövid oldalon kisebbel). */
+export function rounded(v: readonly Point[], radius: number): Point[] {
+  const out: Point[] = [v[0]!];
+  for (let i = 1; i < v.length - 1; i++) {
+    const [a, p, c] = [v[i - 1]!, v[i]!, v[i + 1]!];
+    const la = Math.hypot(a.x - p.x, a.y - p.y);
+    const lc = Math.hypot(c.x - p.x, c.y - p.y);
+    const ua = { x: (a.x - p.x) / la, y: (a.y - p.y) / la };
+    const uc = { x: (c.x - p.x) / lc, y: (c.y - p.y) / lc };
+    const half = Math.acos(Math.max(-1, Math.min(1, ua.x * uc.x + ua.y * uc.y))) / 2;
+    // A szélső szakasz teljes hossza felhasználható, a közbülsőké csak félig.
+    const room = Math.min(i === 1 ? la : la / 2, i === v.length - 2 ? lc : lc / 2);
+    const cut = Math.min(radius / Math.tan(half), room);
+    const r = cut * Math.tan(half);
+    const bis = { x: ua.x + uc.x, y: ua.y + uc.y };
+    const lb = Math.hypot(bis.x, bis.y);
+    const o = {
+      x: p.x + (bis.x / lb) * (r / Math.sin(half)),
+      y: p.y + (bis.y / lb) * (r / Math.sin(half)),
+    };
+    const from = Math.atan2(p.y + ua.y * cut - o.y, p.x + ua.x * cut - o.x);
+    const to = Math.atan2(p.y + uc.y * cut - o.y, p.x + uc.x * cut - o.x);
+    const sweep = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+    for (let k = 0; k <= 24; k++)
+      out.push({
+        x: o.x + Math.cos(from + (sweep * k) / 24) * r,
+        y: o.y + Math.sin(from + (sweep * k) / 24) * r,
+      });
+  }
+  out.push(v.at(-1)!);
+  return out;
+}
+
+/** Mozgóátlag ívhossz szerint, `reach` px-re mindkét irányban; a végpontok a helyükön maradnak. */
+export function smooth(pts: readonly Point[], reach: number): Point[] {
+  const p = resample(pts, PATH_STEP_PX);
+  const max = Math.round(reach / PATH_STEP_PX);
+  return p.map((_, i) => {
+    const k = Math.min(max, i, p.length - 1 - i);
+    let x = 0;
+    let y = 0;
+    for (let j = i - k; j <= i + k; j++) {
+      x += p[j]!.x;
+      y += p[j]!.y;
+    }
+    return { x: x / (2 * k + 1), y: y / (2 * k + 1) };
+  });
 }

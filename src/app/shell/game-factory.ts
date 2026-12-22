@@ -14,7 +14,7 @@ type GameFactory = (rounds: RoundService) => Promise<readonly GameModule[]>;
 
 export const GAME_FACTORIES: Readonly<Record<GameSlug, GameFactory>> = {
   szobor: async (rounds) => [new StatueGame(await rounds.start('statue'))],
-  utvonal: async (rounds) => [new PathGame(await rounds.start('path'))],
+  utvonal: async (rounds) => [new PathGame(await rounds.start('path'), new SeededRng())],
   // A válaszoló szerep a Szobor elért szintjén játszik.
   kukucs: async (rounds) => {
     const [{ level }, gesture] = await Promise.all([rounds.start('statue'), rounds.gesture()]);

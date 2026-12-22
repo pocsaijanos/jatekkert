@@ -1,8 +1,11 @@
+import type { Rng } from '../../core/rng';
 import { RoundTiming } from '../../domain/model';
 import { PathTracer } from '../../domain/path/path-tracer';
-import { Point, pathPoints } from '../../domain/path/path.geometry';
+import { Point } from '../../domain/path/path.geometry';
 import { PathRound } from '../../domain/path/path.round';
-import { PATH_LEVELS, PathLevel, PathResult, PathShape } from '../../domain/path/path.types';
+import { pickRoutes } from '../../domain/path/path.routes';
+import { routePoints } from '../../domain/path/path.shapes';
+import { PATH_LEVELS, PathLevel, PathResult, PathRoute } from '../../domain/path/path.types';
 import { BaseGame } from '../shared/base-game';
 import { pathBox } from './path.layout';
 import { PathScene } from './path.scene';
@@ -24,10 +27,12 @@ export class PathGame extends BaseGame<PathResult> {
   private tracer: PathTracer | null = null;
   private lastMoveAt = 0;
 
-  constructor(opts: { readonly level: number; readonly showIntro: boolean }) {
+  constructor(opts: { readonly level: number; readonly showIntro: boolean }, rng: Rng) {
     super();
     this.level = PATH_LEVELS[opts.level - 1]!;
-    this.round = new PathRound(this.level, { showIntro: opts.showIntro });
+    this.round = new PathRound(opts.level, pickRoutes(this.level, rng), {
+      showIntro: opts.showIntro,
+    });
   }
 
   protected onStart(): void {
@@ -40,15 +45,15 @@ export class PathGame extends BaseGame<PathResult> {
     scene.relayout();
 
     this.listen(
-      round.events.on('path', ({ index, shape }) => {
-        this.newTracer(shape);
+      round.events.on('path', ({ index, route }) => {
+        this.newTracer(route);
         scene.setProgress(index, round.total);
         if (index === 0) scene.hint();
       }),
       round.events.on('phase', ({ phase }) => {
         if (phase === 'intro') {
           // A bemutatón az első útvonal már látszik, a kéz megmutatja a húzást.
-          this.newTracer(this.level.shapes[0]!);
+          this.newTracer(round.route);
           scene.setProgress(0, round.total);
           scene.hint(3800);
         } else if (phase === 'arrived') {
@@ -82,6 +87,7 @@ export class PathGame extends BaseGame<PathResult> {
           scene.moveBug({
             pos: t.position,
             heading: t.heading,
+            progress: t.progress,
             moving: t.dragging && now - this.lastMoveAt < STILL_AFTER_MS,
           });
       }),
@@ -97,10 +103,10 @@ export class PathGame extends BaseGame<PathResult> {
     return this.round.result(timing);
   }
 
-  private newTracer(shape: PathShape): void {
-    const points = this.points(shape);
+  private newTracer(route: PathRoute): void {
+    const points = this.points(route);
     this.tracer = new PathTracer(
-      shape,
+      route.shape,
       points,
       this.ctx.clock,
       this.level.widthPt / 2,
@@ -120,12 +126,12 @@ export class PathGame extends BaseGame<PathResult> {
   /** Átméretezés: az útvonal újraszámolódik, a katica arányosan a helyén marad. */
   private reshape(): void {
     if (!this.tracer || (this.round.phase !== 'intro' && this.round.phase !== 'tracing')) return;
-    const points = this.points(this.round.shape ?? this.level.shapes[0]!);
+    const points = this.points(this.round.route);
     this.tracer.reshape(points);
     this.scene.setPath(points, this.level.widthPt);
   }
 
-  private points(shape: PathShape): readonly Point[] {
-    return pathPoints(shape, pathBox(this.ctx.bounds, this.level.widthPt));
+  private points(route: PathRoute): readonly Point[] {
+    return routePoints(route, pathBox(this.ctx.bounds, this.level.widthPt));
   }
 }

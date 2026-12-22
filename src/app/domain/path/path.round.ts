@@ -1,6 +1,6 @@
 import { EventBus } from '../../core/event-bus';
 import { RoundTiming } from '../model';
-import { PathLevel, PathMetrics, PathResult, PathShape, PathTrace } from './path.types';
+import { PathMetrics, PathResult, PathRoute, PathTrace } from './path.types';
 
 export type PathPhase = 'intro' | 'tracing' | 'arrived' | 'outro' | 'done';
 
@@ -14,7 +14,7 @@ export const PATH_HINT_AFTER_MS = 6000;
 export type PathRoundEvents = {
   phase: { phase: PathPhase };
   /** Új útvonal indul. */
-  path: { index: number; shape: PathShape };
+  path: { index: number; route: PathRoute };
   hint: Record<string, never>;
 };
 
@@ -38,7 +38,8 @@ export class PathRound {
   private readonly traces: PathTrace[] = [];
 
   constructor(
-    private readonly level: PathLevel,
+    private readonly level: number,
+    private readonly routes: readonly PathRoute[],
     private readonly opts: PathRoundOptions,
   ) {}
 
@@ -50,12 +51,13 @@ export class PathRound {
     return this.pathIndex;
   }
 
-  get shape(): PathShape | null {
-    return this.level.shapes[this.pathIndex] ?? null;
+  /** Az aktuális útvonal; a bemutató alatt már az első. */
+  get route(): PathRoute {
+    return this.routes[Math.max(0, this.pathIndex)]!;
   }
 
   get total(): number {
-    return this.level.shapes.length;
+    return this.routes.length;
   }
 
   start(): void {
@@ -96,7 +98,7 @@ export class PathRound {
     return {
       gameId: 'path',
       ...timing,
-      level: this.level.level,
+      level: this.level,
       completed: this.phaseName === 'done' || this.phaseName === 'outro',
       levelUp: false,
       traces: [...this.traces],
@@ -108,7 +110,7 @@ export class PathRound {
     this.pathIndex++;
     this.idle = 0;
     this.enter('tracing', 0);
-    this.events.emit('path', { index: this.pathIndex, shape: this.shape! });
+    this.events.emit('path', { index: this.pathIndex, route: this.route });
   }
 
   private enter(phase: PathPhase, ms: number): void {
