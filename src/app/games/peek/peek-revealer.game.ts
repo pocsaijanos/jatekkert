@@ -2,9 +2,8 @@ import { RoundTiming } from '../../domain/model';
 import { PeekFeedCoop } from '../../domain/peek/peek-feed.coop';
 import { GESTURES, Gesture, PeekRevealerResult } from '../../domain/peek/peek.types';
 import { BaseGame } from '../shared/base-game';
+import { RevealInput } from '../shared/reveal-input';
 import { PeekRevealerScene } from './peek-revealer.scene';
-
-const SWIPE_PX = 70;
 
 /**
  * Kukucs-Etetés, bal oldal (2 éves): ok–okozat. Koppintásra, később söprésre előbújik egy állat a
@@ -13,8 +12,7 @@ const SWIPE_PX = 70;
  */
 export class PeekRevealerGame extends BaseGame<PeekRevealerResult> {
   readonly id = 'peek-reveal';
-  private readonly swipes = new Map<number, number>();
-  private scene!: PeekRevealerScene;
+  private input!: RevealInput;
 
   constructor(
     private readonly coop: PeekFeedCoop,
@@ -25,25 +23,17 @@ export class PeekRevealerGame extends BaseGame<PeekRevealerResult> {
 
   protected onStart(): void {
     const { ctx, coop } = this;
-    const scene = (this.scene = new PeekRevealerScene(() => ctx.bounds, this.gesture));
+    const scene = new PeekRevealerScene(() => ctx.bounds, this.gesture);
     ctx.stage.addChild(scene.root);
     scene.relayout();
+    this.input = new RevealInput(this.gesture, {
+      hits: (x, y) => scene.onBush(x, y),
+      fire: () => coop.reveal() ?? scene.wiggle(300, 0.05),
+      touched: () => scene.wiggle(300, 0.05),
+    });
 
     this.listen(
-      ctx.input.on('down', (e) => {
-        if (!scene.onBush(e.x, e.y)) return;
-        if (this.gesture === 'tap') this.tryReveal();
-        else this.swipes.set(e.pointerId, e.x);
-      }),
-      ctx.input.on('move', (e) => {
-        const x0 = this.swipes.get(e.pointerId);
-        if (x0 === undefined || Math.abs(e.x - x0) <= SWIPE_PX) return;
-        this.swipes.delete(e.pointerId);
-        this.tryReveal();
-      }),
-      // Söprés helyett csak megérintette: a bokor erre is megrezzen, ok–okozat nélkül nem marad.
-      ctx.input.on('up', (e) => this.swipes.delete(e.pointerId) && scene.wiggle(300, 0.05)),
-      ctx.input.on('cancel', (e) => this.swipes.delete(e.pointerId)),
+      ...this.input.listen(ctx.input),
       coop.events.on('revealed', (animal) => {
         scene.reveal(animal);
         ctx.sound.play('peek');
@@ -59,7 +49,7 @@ export class PeekRevealerGame extends BaseGame<PeekRevealerResult> {
   }
 
   override pause(): void {
-    this.swipes.clear();
+    this.input.clear();
   }
 
   protected result(timing: RoundTiming): PeekRevealerResult {
@@ -72,9 +62,5 @@ export class PeekRevealerGame extends BaseGame<PeekRevealerResult> {
       reveals: this.coop.reveals,
       hints: this.coop.hints,
     };
-  }
-
-  private tryReveal(): void {
-    if (!this.coop.reveal()) this.scene.wiggle(300, 0.05);
   }
 }

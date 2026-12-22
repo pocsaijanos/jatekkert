@@ -1,6 +1,6 @@
 import { BUSH } from '../../art/figures';
 import { Rect } from '../../core/input/pointer-router';
-import { COOP_OUTRO_MS } from '../../domain/peek/peek-feed.coop';
+import { COOP_OUTRO_MS } from '../../domain/coop/lane-coop';
 import { CoopAnimal, Gesture } from '../../domain/peek/peek.types';
 import { Animal, createAnimal, paper } from '../shared/paper';
 import { PaperScene } from '../shared/paper-scene';

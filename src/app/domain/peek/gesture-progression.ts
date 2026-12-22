@@ -12,7 +12,8 @@ export interface GestureHistoryItem {
 }
 
 /**
- * A 2 évesnek szint helyett mozdulattípus: koppintás → söprés. (A húzás az Almaszüretben jön.)
+ * A 2 évesnek szint helyett mozdulattípus: koppintás → söprés. A két közös
+ * játék ugyanazt a mozdulatot kéri, ezért közös az előzményük.
  * Nincs „bukás”: ha a söprés nehéz, csendben visszaáll koppintásra.
  */
 export class GestureProgression {

@@ -1,5 +1,5 @@
 import { Rect } from '../../core/input/pointer-router';
-import { COOP_OUTRO_MS } from '../../domain/peek/peek-feed.coop';
+import { COOP_OUTRO_MS } from '../../domain/coop/lane-coop';
 import { CoopAnimal } from '../../domain/peek/peek.types';
 import { FeedbackKind } from '../../domain/statue/trial-runner';
 import { Animal, createAnimal } from '../shared/paper';

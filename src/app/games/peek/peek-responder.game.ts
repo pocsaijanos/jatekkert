@@ -45,7 +45,7 @@ export class PeekResponderGame extends BaseGame<PeekResponderResult> {
       done: (trial) => {
         this.trials.push(trial);
         scene.leave(trial.stimulus === 'go' && trial.response === 'tap');
-        coop.resolve(trial);
+        coop.resolve();
       },
     }));
 

@@ -1,16 +1,8 @@
 import { SeededRng } from '../../core/rng';
-import { STATUE_LEVELS, StatueTrial } from '../statue/statue.types';
+import { COOP_OUTRO_MS, HINT_AFTER_MS, LANE_MS } from '../coop/lane-coop';
+import { STATUE_LEVELS } from '../statue/statue.types';
 import { GestureProgression, STRUGGLE_HINTS, SWIPE_AFTER_SESSIONS } from './gesture-progression';
-import { COOP_OUTRO_MS, HINT_AFTER_MS, LANE_MS, PeekFeedCoop } from './peek-feed.coop';
-
-const trial = (i: number): StatueTrial => ({
-  index: i,
-  stimulus: 'go',
-  ruleSet: 'A',
-  shownAt: 0,
-  response: 'tap',
-  rtMs: 400,
-});
+import { PeekFeedCoop } from './peek-feed.coop';
 
 describe('PeekFeedCoop', () => {
   const make = (total = 4) => new PeekFeedCoop(STATUE_LEVELS[0]!, new SeededRng(3), total);
@@ -33,7 +25,7 @@ describe('PeekFeedCoop', () => {
     expect(c.canReveal).toBe(false);
     expect(c.reveal()).toBeNull();
     c.tick(LANE_MS);
-    c.resolve(trial(0));
+    c.resolve();
     expect(c.canReveal).toBe(true);
   });
 
@@ -42,7 +34,7 @@ describe('PeekFeedCoop', () => {
     c.reveal();
     const resolved = vi.fn();
     c.events.on('resolved', resolved);
-    c.resolve(trial(0));
+    c.resolve();
     expect(resolved).not.toHaveBeenCalled();
   });
 
@@ -55,7 +47,7 @@ describe('PeekFeedCoop', () => {
     for (let i = 0; i < 2; i++) {
       c.reveal();
       c.tick(LANE_MS);
-      c.resolve(trial(i));
+      c.resolve();
     }
     expect(outro).toHaveBeenCalledOnce();
     expect(done).not.toHaveBeenCalled();
@@ -94,7 +86,7 @@ describe('PeekFeedCoop', () => {
     for (let i = 0; i < 20; i++) {
       c.reveal();
       c.tick(LANE_MS);
-      c.resolve(trial(i));
+      c.resolve();
     }
     expect(stimuli.filter((s) => s === 'go')).toHaveLength(15);
     expect(stimuli.every((s) => s === 'go' || s === 'nogo')).toBe(true);

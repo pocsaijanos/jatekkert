@@ -1,9 +1,9 @@
 import { SessionResult } from '../model';
 import { StatueMetrics, StatueTrial } from '../statue/statue.types';
 
-export type Gesture = 'tap' | 'swipe' | 'drag';
+export type Gesture = 'tap' | 'swipe';
 /** A `SessionResult.level` a húgnál a mozdulat indexe ebben a listában. */
-export const GESTURES: readonly Gesture[] = ['tap', 'swipe', 'drag'];
+export const GESTURES: readonly Gesture[] = ['tap', 'swipe'];
 
 export type CoopAnimalKind = 'bunny' | 'bear' | 'hedgehog';
 
