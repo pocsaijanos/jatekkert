@@ -100,10 +100,21 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 **Feladat:** ujjal haza kell vezetni a katicát az ösvényen.
 
 - Ha az ujj lecsúszik az útról, a katica megáll, és onnan lehet folytatni.
-- Egy kör 5 útvonal. Az út egyre keskenyebb, a formák sorrendje: egyenes → hullám → cikcakk → kör → spirál → hurok, horog.
+- Egy kör 5 útvonal: egy könnyű bemelegítő, majd 4 különböző forma a szint készletéből, véletlen sorrendben. A formák egy része fejjel lefelé is jöhet, ezért két kör ritkán egyforma.
 - **Mérés:** eltérés a középvonaltól, megállások száma, idő, irány.
 - **Megvalósítva (2026-12-21):** a katicát a közelében leérintve lehet megfogni, utána az ujjat követi a középvonalon. Ha az ujj a fél útszélesség 1,5-szeresénél messzebb kerül, a katica megáll (hibajelzés nélkül, csak megtorpan), és újra meg kell fogni; a megtett út megmarad. Felül 5 levél mutatja a haladást (szám nélkül). Hazaérkezéskor `arrive` hang, a katica besétál a házba.
-- **Szintek** (`PATH_LEVELS`, hangolandók): 1: egyenes/hullám, 130 pt · 2: + cikcakk, 115 pt · 3: + kör, 100 pt · 4: + spirál, 90 pt · 5: kör, spirál, hurok, horog, 80 pt.
+- **Szintek** (`PATH_LEVELS`, hangolandók):
+
+| Szint | Út | Bemelegítő | Készlet |
+|---|---|---|---|
+| 1 | 130 pt | egyenes, lefelé | lejtő, domb, fekvő S, lépcsőfok, hullám |
+| 2 | 115 pt | lejtő, domb, fekvő S | hullám, cikcakk, lépcső, füzér, hegyek, visszaforduló |
+| 3 | 100 pt | hullám, lépcsőfok, hegyek | cikcakk, füzér, visszaforduló, kör, horog, S betű, négyzet |
+| 4 | 90 pt | lépcső, visszaforduló, horog | kör, S betű, háromszög, felhő, szív, kígyó |
+| 5 | 80 pt | lépcső, kör, S betű | szív, kígyó, spirál, hurok, dupla hurok, nyolcas |
+
+- A sorrend íve: vonal és ív → irányváltások → zárt formák → kereszteződés. Ez az írás-előkészítés mozdulatait követi, de a 4 évesre szabott besorolás becslés, iPaden kell igazolni.
+- Bal–jobb tükrözés nincs, mert megfordítaná az írásirányt. Elvetve: csillag (a csúcsok összefolynak), teljesen zárt formák (a ház a katicára kerülne), olyan betűk, ahol ugyanazon a vonalon kell visszamenni.
 - **Adaptív nehézség:** feljebb két egymást követő jó kör után (átlagos eltérés ≤ 0,5 és ≤ 3 megállás), lejjebb egy gyenge kör után (eltérés > 0,9 vagy ≥ 10 megállás); a kezdés ugyanaz, mint a Szobornál.
 - **Záró jelenet:** előjön a házból a katica családja, és együtt táncolnak.
 
@@ -111,8 +122,23 @@ Körönként: `goHitRate`, `falseAlarmRate`, `distractorTapRate`, `medianRtMs`, 
 **Húg:** koppint a fára (később söpréssel rázza), és lehullik egy gyümölcs.
 **Báty:** a gyümölcsöt kosárba húzza. Szintek: 2 kosár szín szerint → 3 kosár → forma szerint → szabálycsere a kör közben.
 
-- **Segítés:** a báty rámutathat vagy szólhat a húgnak, és a fa megmozdítja a megfelelő ágat.
+- **Szintek** (`HARVEST_LEVELS`, hangolandók), körönként 12 gyümölcs:
+
+| Szint | Kosár | Szabály | Megtévesztés |
+|---|---|---|---|
+| 1 | 2 | szín | nincs: a szín és a forma együtt jár |
+| 2 | 3 | szín | nincs |
+| 3 | 2 | forma | a szín független |
+| 4 | 3 | forma | a szín független |
+| 5 | 2 | szín, félidőtől forma | mindkettő független |
+
+- **Címke a kosáron:** színnél festékfolt, formánál fehér sziluett. Minden színhez minta is tartozik (sima, pöttyös, csíkos), így a szín nem egyedüli jelölés.
+- **Elengedés:** a kosár egész oszlopa számít, mert a válogatás a feladat, nem a célzás.
+- **Segítés:** ha a húg 5 másodpercig nem rázza a fát, a fa és a következő gyümölcs megmozdul. A bátynak a kéz megmutatja a húzást: az első körben, szabálycsere után, 7 s tétlenségnél és a második rossz kosár után.
 - Rossz kosár esetén a gyümölcs visszagurul, nincs hibahang.
+- **Szabálycsere:** a kosarak kiürülnek, a címkéjük megfordul, `ruleSwitch` hang.
+- **Haladás:** a kör összes gyümölcse a fán lóg, a fa lassan kiürül. Szám nincs.
+- **Adaptív nehézség:** feljebb két egymást követő körben ≥ 80% elsőre jó kosárral, lejjebb 60% alatt. A tempó nem számít. A húg mozdulata (koppintás → söprés) közös a Kukuccsal.
 - **Záró jelenet:** a teli kosarat az állatok együtt eszik meg.
 
 ## 5. Kapunyitó (közös, backlog)

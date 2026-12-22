@@ -6,7 +6,7 @@ Statikus PWA backend nélkül. A repó `pocsaijanos/jatekkert`, így a Pages cí
 ```
 shell/     Angular: útvonalak, oldalak, játékkatalógus és -gyár, szülői felület
   │ GameModule[]                    ▲ GameResult[]
-games/     Pixi: BaseGame + PaperScene leszármazottak (statue, path, peek)
+games/     Pixi: BaseGame + PaperScene leszármazottak (statue, path, peek, harvest)
   │                                 services/  RoundService · SettingsService · ScreenTimeService · BackupService
 domain/    tiszta TypeScript: állapotgépek, mérés, nehézség, portok, mentésformátum
 data/      a portok Dexie-adaptere (IndexedDB)
@@ -18,7 +18,8 @@ art/       a látvány leírása adatként: paletta, papírfigurák, táj (Pixi-
 
 ## Fő interfészek
 ```ts
-type GameId = 'statue' | 'path' | 'peek-reveal' | 'peek-respond'; // a közös játék két szerepe két modul
+type GameId = 'statue' | 'path' | 'peek-reveal' | 'peek-respond'
+  | 'harvest-shake' | 'harvest-sort'; // a közös játékok két szerepe két modul
 
 interface GameContext {
   readonly stage: Container;
@@ -40,7 +41,8 @@ interface GameModule<TResult extends GameResult = GameResult> {
 }
 
 interface SessionResult { gameId; startedAt; durationMs; level; completed; levelUp }
-type GameResult = StatueResult | PathResult | PeekRevealerResult | PeekResponderResult; // gameId szerint megkülönböztetve
+type GameResult = StatueResult | PathResult | PeekRevealerResult | PeekResponderResult
+  | HarvestShakerResult | HarvestSorterResult; // gameId szerint megkülönböztetve
 type ResultOf<G extends GameId> = ...;                     // history('path') → PathResult[]
 ```
 - **`BaseGame`** (`games/shared/base-game.ts`): sablonmetódus. Kezeli az időmérést és a feliratkozásokat, a játék az `onStart()`-ot és a `result(timing)`-ot írja meg.
@@ -71,7 +73,7 @@ type ResultOf<G extends GameId> = ...;                     // history('path') �
 | `/` | `standaloneGuard` | „Kezdjük!” (hang-unlock, új alkalom indul) → `/otthon` |
 | `/telepites` | `installGuideGuard` | telepítési útmutató a szülőnek (Safari-tab); standalone módban a `/`-re visz, mert az iOS az útmutató URL-jét is elmentheti indulási címként. Alul hibakereső sor: felismert `display-mode`, `navigator.standalone`, útvonal |
 | `/otthon` | `standaloneGuard`, `startedGuard` | játékonként egy szöveg nélküli csempe a katalógusból; lemenő nap; szülői kapu (fogaskerék) |
-| `/jatek/:slug` | `standaloneGuard`, `startedGuard`, `gameGuard` | bármelyik játék egy köre (`szobor`, `utvonal`, `kukucs`), a végén mentés → `/otthon` |
+| `/jatek/:slug` | `standaloneGuard`, `startedGuard`, `gameGuard` | bármelyik játék egy köre (`szobor`, `utvonal`, `kukucs`, `szuret`), a végén mentés → `/otthon` |
 | `/szulo` | `standaloneGuard` | szülői felület (csak a kapun át érhető el a UI-ból) |
 
 A `standaloneGuard` engedi a devet és a `?bongeszo=1` paramétert (`sessionStorage`: `jatekkert-allow-browser`), hogy a Pages-deploy asztali böngészőből is kipróbálható legyen. A `startedGuard` újratöltéskor a `/`-re visz, mert a hangot csak gesztus oldhatja fel.
@@ -120,28 +122,48 @@ Trials: ISI → Emerging(200ms) → Visible → Hiding(200ms) → next | Outro
 - Az állapotgép a `Clock`-ot és az `Rng`-t a `GameContext`-ből kapja, így determinisztikusan tesztelhető.
 
 ## Útvonal (katicavezetés)
-- `domain/path/path.geometry.ts`: `pathPoints(shape, box)` egyenletesen mintavételezett középvonalat ad (tiszta függvény, a képernyő méretéből). `nearestInWindow` csak a katica körüli ablakban keres, így a spirál és a hurok másik menetére nem lehet átugrani.
+- `domain/path/path.shapes.ts`: formánként egy rajzoló függvény; a `routePoints(route, box)` egyenletesen mintavételezett középvonalat ad (tiszta függvény, a képernyő méretéből). Új forma: egy név a `PATH_SHAPES`-ben, egy függvény itt, és felvétel egy szint készletébe; a tesztek automatikusan ráfutnak.
+- `domain/path/path.routes.ts`: `pickRoutes(level, rng)` sorsolja ki a kör 5 útvonalát. A játék induláskor egyszer sorsol, ezért elforgatás után is ugyanaz a pálya marad.
+- `domain/path/path.geometry.ts`: közös műveletek (mintavételezés, lekerekítés, simítás). A `nearestInWindow` csak a katica körüli ablakban keres, így a spirál, a hurok és a nyolcas másik ágára nem lehet átugrani.
 - `PathTracer`: egy útvonal (megfogás, követés, megállás, hazaérés, mérés: eltérés, megállások, fordulások, idő). `reshape()` elforgatás után arányosan áthelyezi a katicát.
 - `PathRound`: 5 útvonal sorrendje, bemutató, hazaérkezés-szünet, kifutó, súgás 6 s tétlenség után. `PathResult` = `SessionResult` + `PathMetrics` + útvonalankénti `traces`.
 - Pixi: `games/path/` (`PathScene`, `PathGame`, `path.layout.ts`).
 
 ## Kooperatív játék
-A tervezett általános `CoopSession` helyett (egyelőre) egy konkrét, tiszta domain-objektum van: a `PeekFeedCoop` (`domain/peek/peek-feed.coop.ts`). Két `GameModule` osztozik rajta, a játékgyár (`game-factory.ts`) hozza létre és adja át mindkettőnek. Általánosítani az Almaszüretnél érdemes, amikor lesz második közös játék.
+A közös játékok váza a `LaneCoop<TItem>` (`domain/coop/lane-coop.ts`), absztrakt osztály: a bal oldal elindít egy elemet, az átér a sávon, a jobb oldal dönt róla. Két `GameModule` osztozik egy példányon, a játékgyár (`game-factory.ts`) hozza létre. Egymásról a modulok nem tudnak, csak a közös objektum eseményeiről.
 
 ```ts
-class PeekFeedCoop {                 // 12 állat, sorrend a Szobor szintjéből (pillangó és szabálycsere nélkül)
+abstract class LaneCoop<TItem> {
   readonly events: EventBus<{ revealed; arrived; resolved; hint; outro; done }>;
-  get canReveal(): boolean;          // egyszerre egy állat van úton
-  reveal(): CoopAnimal | null;       // bal oldal: bokor → az állat elindul a sávon
+  get canReveal(): boolean;          // egyszerre egy elem van úton
+  reveal(): TItem | null;            // bal oldal
   tick(dtMs: number): void;          // sáv: LANE_MS = 2400; 5 s tétlenség → 'hint'
-  resolve(trial: StatueTrial): void; // jobb oldal: a próba lezárult
   get laneProgress(): number;        // 0..1, a két modul ebből rajzol (0–0,5 bal, 0,5–1 jobb)
+  protected completeCurrent(): void; // a leszármazott hívja, ha megszületett a döntés
+  protected hold(ms: number): void;  // közjáték (szabálycsere): addig nem indul új elem
 }
+class PeekFeedCoop extends LaneCoop<CoopAnimal> { resolve(): void }          // a próba lezárult
+class HarvestCoop  extends LaneCoop<Fruit>      { place(basket): boolean }   // rossz kosárnál hamis
 ```
+- A sávot mindig a jobb oldali modul hajtja (`coop.tick`), hogy képkockánként pontosan egyszer lépjen.
+- A bal oldal mozdulatát a `games/shared/reveal-input.ts` (`RevealInput`) kezeli mindkét játékban.
+- **Határ:** ez a váz egy elem–egy döntés játékokra jó. A Kapunyitó folyamatos nyomva tartás, oda várhatóan külön objektum kell; ne ezt feszítsük szét.
+
+### Kukucs-Etetés
 - **Felfedő modul** (`games/peek/peek-revealer.game.ts`, bal): koppintás vagy söprés (`GestureProgression`) a bokorra; foglalt sávnál a bokor csak megrezzen. Az első felfedésig mutató kéz.
-- **Válaszoló modul** (`games/peek/peek-responder.game.ts`, jobb): az `arrived` eseményre egy `TrialRunner`-próba indul (a Szoboré), a látható ablak a Szobor szintjének `visibleMs` + 500 ms. A reakcióidő a megérkezéstől számít. Ez a modul hajtja a sávot (`coop.tick`), hogy képkockánként pontosan egyszer lépjen.
-- **`GestureProgression`:** 5 egymást követő befejezett koppintásos kör után söprés; ha egy söpréses körben legalább 3 segítség kellett, csendben visszavált koppintásra. A `peek-reveal` körök `level` mezője a mozdulat indexe.
+- **Válaszoló modul** (`games/peek/peek-responder.game.ts`, jobb): az `arrived` eseményre egy `TrialRunner`-próba indul (a Szoboré), a látható ablak a Szobor szintjének `visibleMs` + 500 ms. A reakcióidő a megérkezéstől számít.
+- **`GestureProgression`:** 5 egymást követő befejezett koppintásos kör után söprés; ha egy söpréses körben legalább 3 segítség kellett, csendben visszavált koppintásra. A `peek-reveal` és a `harvest-shake` körök `level` mezője a mozdulat indexe, az előzményük közös.
 - **Eredmény:** `PeekRevealerResult` (`reveals`, `hints`) és `PeekResponderResult` (Szobor-metrikák).
+
+### Almaszüret
+- `domain/harvest/harvest.sequence.ts`: `generateFruits(level, rng, total)` tiszta függvény. Kosaranként egyenletes; `mixed` szinten a másik tulajdonság is az, de független, így nem árulja el a megoldást.
+- `HarvestCoop`: a `sorting` busz eseményei `sorted`, `returned`, `help`, `ruleSwitch`. A segítés időzítése itt van, nem a jelenetben, ezért tesztelhető.
+- `HarvestDifficulty`: az elsőre jó kosarak aránya (≥ 0,8 fel, < 0,6 le).
+- `HarvestSorterGame`: egyszerre egy ujj foghatja a gyümölcsöt; szünetnél és `cancel`-nél a gyümölcs visszagurul.
+- A `PARTNER_ROLES` (`domain/model.ts`) sorolja fel a jobb oldali szerepeket, ezek ideje nem adódik a mai játékidőhöz.
+- Az új `GameId`-k nem igényelnek Dexie- vagy mentésfájl-verziót. Régebbi app viszont nem tudja visszatölteni az ilyen kört tartalmazó mentést.
+
+### Bemeneti zónák
 - Két `InputZone` van a képernyő két felén. A `pointerdown` pozíciója dönti el, melyik zónáé az érintés, és a `pointerId` az elengedésig oda kötődik.
 
 ## Nehézség és kör-lezárás
@@ -160,7 +182,7 @@ class PeekFeedCoop {                 // 12 állat, sorrend a Szobor szintjéből
 
 ### Elrendezés és tájolás
 - A `html`/`body` nem görget (`overflow: hidden`, `touch-action: none`), mert a játékoknál ez kell. A szöveges oldalak (szülői felület, telepítési útmutató) saját görgető konténerek a globális `.jk-scroll` osztállyal (`overflow-y: auto`, `touch-action: pan-y`).
-- Az otthon csempéinek mérete a képernyőhöz igazodik (`--tile: clamp(150px, min(27vw, 44vh), 340px)`).
+- Az otthon csempéinek mérete a képernyőhöz igazodik (`--tile: clamp(150px, min(40vw, 36vh), 340px)`), két oszlopban.
 - Az iOS a manifest `orientation` értékét nem tartja be. Álló helyzetben a játékok fölé a `RotateHint` (`core/ui/`) kerül: egy elforduló iPad animáció, szöveg nélkül, tisztán CSS media queryvel.
 
 ## Képernyőidő és szülői felület (6. lépés)
@@ -244,7 +266,7 @@ A repó **Settings › Pages** oldalán a Source legyen „GitHub Actions”.
 ## Tesztstratégia
 - Unit:
   - próbasorozat-generátor;
-  - `StatueMachine`, `PathRound`, `PeekFeedCoop` fake clockkal;
+  - `StatueMachine`, `PathRound`, `LaneCoop`-leszármazottak fake clockkal;
   - `LevelStrategy`, több egymást követő körrel is;
   - paletta-kontraszt;
   - v1 → v2 migráció (adatbázis és mentésfájl), export/import körút.

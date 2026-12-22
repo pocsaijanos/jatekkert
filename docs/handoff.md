@@ -83,10 +83,19 @@ Az alábbi lépések a készítés idejét írják le. A profilra, a kertre és 
    - Javított hibák: a szint soha nem nőtt (minden kör új alkalomnak számított); mentési hibánál befagyott a képernyő; az Útvonal szintlépése a Szobor dicséretét kapta; a közös kör ideje kétszer számított. A 8. lépés állítása, hogy minden elem megfelel a kontrasztnak, nem volt igaz (út/rét 1,19, kész levél/rét 2,18, fehér szöveg a zöld gombon 2,80); ezt most teszt őrzi.
    - Ellenőrizve: unit tesztek; Playwright a prod buildön: mindhárom játék végigjátszva, v1-es adatbázis migrálva.
 
+10. **Almaszüret** – *kész (2026-12-22), az iPad-teszt hiányzik*
+   - Közös váz: `LaneCoop`, ezt használja a Kukucs is. Új rajzok: `art/orchard.ts`. Az otthon képernyőn 4 csempe, két oszlopban.
+   - Ellenőrizve: unit tesztek; Playwright a prod buildön: mind az 5 szint végigjátszva, a Kukucs újra végigjátszva, konzolhiba nem volt. Egy hibátlan kör szimulálva kb. 90–100 s.
+   - iPaden figyelni: a gyümölcs megfogása és mérete, a szabálycsere érthetősége, a fa célterülete a 2 évesnek, a kör hossza.
+11. **Útvonal: új pályák** – *kész (2026-12-22), az iPad-teszt hiányzik*
+   - A fejlesztő kérésére: 2 helyett már az 1. szinten 7 forma, összesen 24; körönként véletlen válogatás. A súgás a katica helyétől indul, a záró család a képernyőn belül marad.
+   - Ellenőrizve: unit teszt minden formára (sarokvágó ujj, a legkeskenyebb úton); Playwright: szintenként egy-egy kör.
+   - iPaden figyelni: érthető-e a kereszteződés (hurok, nyolcas), nem túl hosszú-e a kígyó és a füzér, elég könnyű-e az 1. szinten a lépcsőfok és a hullám.
+
 ### Következő lépések
 - **iPad-teszt** (az 1–6. lépés listái együtt): hang, két kéz egyszerre, Szobor-tempó a 4 évesnek, a bokor mérete és a söprés a 2 évesnek, az új látvány olvashatósága, a záró jelenetek hossza, háttérbe tétel és visszatérés, a nap tempója.
-- Hangolás a valódi játék alapján: `STATUE_LEVELS`, `LANE_MS`, `COOP_EXTRA_VISIBLE_MS`, `HINT_AFTER_MS`.
-- 2. fázis: Almaszüret (`design.md`); itt érdemes a `PeekFeedCoop`-ból általános közös-játék absztrakciót kiemelni. Utána a Kapunyitó (a katicavezetésre épül).
+- Hangolás a valódi játék alapján: `STATUE_LEVELS`, `PATH_LEVELS`, `HARVEST_LEVELS`, `LANE_MS`, `COOP_EXTRA_VISIBLE_MS`, `HINT_AFTER_MS`.
+- 3. fázis: Kapunyitó (a katicavezetésre épül). A `LaneCoop` ehhez várhatóan nem illik, lásd `architecture.md`.
 
 ## Javasolt skillek a következő sessionhöz
 - `tdd` – az állapotgéphez, a generátorhoz és a domain-szolgáltatásokhoz.
